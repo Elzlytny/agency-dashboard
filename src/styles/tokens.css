@@ -1,0 +1,75 @@
+:root {
+  /* Core Surfaces */
+  --bg-canvas: #05080f;
+  --bg-base: #080d17;
+  --bg-surface: #0d1422;
+  --bg-surface-elevated: #121b2d;
+  --bg-surface-hover: #172238;
+  --bg-input: #090f1b;
+
+  /* Borders */
+  --border-subtle: rgba(148, 163, 184, 0.11);
+  --border-default: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --border-accent: rgba(16, 244, 139, 0.35);
+  --border-cyan: rgba(34, 211, 238, 0.35);
+  --border-danger: rgba(244, 63, 94, 0.38);
+
+  /* Brand & Semantic Accents */
+  --accent-primary: #10f48b;
+  --accent-primary-hover: #0ad879;
+  --accent-primary-muted: rgba(16, 244, 139, 0.11);
+  --accent-primary-text: #2df69a;
+
+  --accent-secondary: #22d3ee;
+  --accent-secondary-hover: #06b6d4;
+  --accent-secondary-muted: rgba(34, 211, 238, 0.11);
+  --accent-electric: #38bdf8;
+
+  --status-danger: #f43f5e;
+  --status-danger-muted: rgba(244, 63, 94, 0.12);
+  --status-warning: #f59e0b;
+  --status-warning-muted: rgba(245, 158, 11, 0.12);
+
+  /* Text Hierarchy */
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b9bb4;
+  --text-subtle: #64748b;
+  --text-inverse: #04100a;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Border Radii (Crisp SaaS geometry) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(2, 6, 15, 0.5);
+  --shadow-md: 0 6px 20px rgba(2, 6, 15, 0.55);
+  --shadow-lg: 0 16px 40px rgba(2, 6, 15, 0.72);
+  --shadow-accent-ring: 0 0 0 2px rgba(16, 244, 139, 0.2);
+  --shadow-cyan-ring: 0 0 0 2px rgba(34, 211, 238, 0.2);
+
+  /* Layout */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 72px;
+  --header-height: 60px;
+
+  /* Transitions */
+  --transition-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-base: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
