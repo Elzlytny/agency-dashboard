@@ -28,7 +28,7 @@ import { usePortal } from '../../context/PortalContext';
 import { useToast } from '../../context/ToastContext';
 import { useWorkspaceProject } from '../../layouts/ProjectWorkspaceLayout';
 import {
-  createPrototypeToneWavUrl,
+  createPrototypeToneWavBlob,
   generateWaveformBars,
   isAudioRecordingSupported,
   prototypeVoiceAdapter,
@@ -37,6 +37,11 @@ import type { VoiceAttachment } from '../../types/domain';
 import { formatDuration, formatTime } from '../../utils/formatters';
 import { LiveVoiceModal } from './LiveVoiceModal';
 import { VoiceMessageBubble } from './VoiceMessageBubble';
+
+interface PendingVoiceState {
+  attachment: VoiceAttachment;
+  blob: Blob;
+}
 
 export function AgencyConversationTab() {
   const project = useWorkspaceProject();
@@ -51,12 +56,13 @@ export function AgencyConversationTab() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const [draftText, setDraftText] = useState('');
+  const [sending, setSending] = useState(false);
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState('');
-  const [pendingVoice, setPendingVoice] = useState<VoiceAttachment | null>(
+  const [pendingVoice, setPendingVoice] = useState<PendingVoiceState | null>(
     null,
   );
 
@@ -67,7 +73,7 @@ export function AgencyConversationTab() {
 
   useEffect(() => {
     if (conversation && conversation.unreadCount > 0) {
-      markConversationRead(project.id);
+      void markConversationRead(project.id);
     }
   }, [project.id, conversation, markConversationRead]);
 
@@ -96,37 +102,68 @@ export function AgencyConversationTab() {
     };
   }, []);
 
-  const handleSendText = (e?: FormEvent) => {
+  const handleSendText = async (e?: FormEvent) => {
     e?.preventDefault();
+    if (sending) return;
+
     if (pendingVoice) {
-      sendMessage(project.id, {
-        kind: 'voice',
-        content: `Voice message (${formatDuration(pendingVoice.durationSeconds)})`,
-        voiceAttachment: pendingVoice,
-      });
-      setPendingVoice(null);
-      showToast({
-        title: 'Voice message sent',
-        description: 'Added to your conversation.',
-        variant: 'success',
-      });
+      setSending(true);
+      try {
+        await sendMessage(project.id, {
+          kind: 'voice',
+          content: `Voice message (${formatDuration(pendingVoice.attachment.durationSeconds)})`,
+          audioBlob: pendingVoice.blob,
+          durationSeconds: pendingVoice.attachment.durationSeconds,
+          waveformBars: pendingVoice.attachment.waveformBars,
+          label: pendingVoice.attachment.label,
+          isSimulation: pendingVoice.attachment.isPrototypeSample,
+        });
+        setPendingVoice(null);
+        showToast({
+          title: 'Voice message sent',
+          description: 'Uploaded and shared with your Business Analyst.',
+          variant: 'success',
+        });
+      } catch (err) {
+        showToast({
+          title: 'Voice upload failed',
+          description:
+            err instanceof Error ? err.message : 'Unable to send voice note.',
+          variant: 'error',
+        });
+      } finally {
+        setSending(false);
+      }
       return;
     }
 
     const trimmed = draftText.trim();
     if (!trimmed) return;
 
-    sendMessage(project.id, {
-      kind: 'text',
-      content: trimmed,
-    });
+    setSending(true);
     setDraftText('');
+    try {
+      await sendMessage(project.id, {
+        kind: 'text',
+        content: trimmed,
+      });
+    } catch (err) {
+      setDraftText(trimmed);
+      showToast({
+        title: 'Message failed',
+        description:
+          err instanceof Error ? err.message : 'Unable to send message.',
+        variant: 'error',
+      });
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendText();
+      void handleSendText();
     }
   };
 
@@ -162,13 +199,16 @@ export function AgencyConversationTab() {
         const duration = Math.max(1, recordingSecondsRef.current);
 
         setPendingVoice({
-          id: `voice-${Date.now()}`,
-          durationSeconds: duration,
-          mimeType,
-          audioUrl,
-          waveformBars: generateWaveformBars(Date.now()),
-          isPrototypeSample: false,
-          label: 'Recorded Voice Message',
+          blob,
+          attachment: {
+            id: `voice-${Date.now()}`,
+            durationSeconds: duration,
+            mimeType,
+            audioUrl,
+            waveformBars: generateWaveformBars(Date.now()),
+            isPrototypeSample: false,
+            label: 'Recorded Voice Message',
+          },
         });
 
         prototypeVoiceAdapter.stopStream(mediaStreamRef.current);
@@ -214,15 +254,19 @@ export function AgencyConversationTab() {
   const attachSimulatedSample = () => {
     setVoiceError('');
     const duration = 6;
-    const url = createPrototypeToneWavUrl(duration);
+    const blob = createPrototypeToneWavBlob(duration);
+    const url = URL.createObjectURL(blob);
     setPendingVoice({
-      id: `voice-sample-${Date.now()}`,
-      durationSeconds: duration,
-      mimeType: 'audio/wav',
-      audioUrl: url,
-      waveformBars: generateWaveformBars(duration * 99),
-      isPrototypeSample: true,
-      label: 'Sample Voice Note',
+      blob,
+      attachment: {
+        id: `voice-sample-${Date.now()}`,
+        durationSeconds: duration,
+        mimeType: 'audio/wav',
+        audioUrl: url,
+        waveformBars: generateWaveformBars(duration * 99),
+        isPrototypeSample: true,
+        label: 'Sample Voice Note',
+      },
     });
   };
 
@@ -386,7 +430,10 @@ export function AgencyConversationTab() {
             </div>
           ) : pendingVoice ? (
             <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border-accent)] bg-[var(--bg-base)] p-3 sm:flex-row sm:items-center sm:justify-between">
-              <VoiceMessageBubble attachment={pendingVoice} isClient />
+              <VoiceMessageBubble
+                attachment={pendingVoice.attachment}
+                isClient
+              />
               <div className="flex items-center gap-2 shrink-0">
                 <Button
                   variant="ghost"
@@ -400,6 +447,7 @@ export function AgencyConversationTab() {
                   type="submit"
                   variant="primary"
                   size="sm"
+                  loading={sending}
                   icon={<Send className="h-3.5 w-3.5" />}
                 >
                   Send Voice Note
@@ -445,7 +493,8 @@ export function AgencyConversationTab() {
                   type="submit"
                   variant="primary"
                   size="md"
-                  disabled={!draftText.trim()}
+                  loading={sending}
+                  disabled={!draftText.trim() || sending}
                   icon={<Send className="h-4 w-4" />}
                 >
                   Send
@@ -455,8 +504,7 @@ export function AgencyConversationTab() {
           )}
 
           <p className="text-[11px] text-[var(--text-subtle)]">
-            Voice notes and voice calls are currently local previews and not
-            connected to a live call server yet.
+            Recorded voice notes upload securely to your project thread.
           </p>
         </form>
       </Card>
@@ -464,6 +512,7 @@ export function AgencyConversationTab() {
       <LiveVoiceModal
         open={liveVoiceOpen}
         onClose={() => setLiveVoiceOpen(false)}
+        projectId={project.id}
         projectName={project.name}
       />
     </div>

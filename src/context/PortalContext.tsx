@@ -7,7 +7,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { portalService } from '../services/portalService';
+import {
+  portalService,
+  type CreateProjectInput,
+} from '../services/portalService';
 import type {
   ApprovalStatus,
   PortalState,
@@ -15,30 +18,33 @@ import type {
   Project,
   ProjectConversation,
   RequestType,
-  VoiceAttachment,
 } from '../types/domain';
+import { useAuth } from './AuthContext';
 
 interface PortalContextValue {
   state: PortalState;
+  isLoading: boolean;
   unreadNotificationCount: number;
   unreadInboxCount: number;
   totalPendingApprovals: number;
+  refreshPortal: () => Promise<void>;
   getProjectById: (projectId?: string) => Project | undefined;
   getConversationByProjectId: (
     projectId?: string,
   ) => ProjectConversation | undefined;
+  createProject: (input: CreateProjectInput) => Promise<Project>;
   approveOrRejectRequirement: (
     projectId: string,
     requirementId: string,
     decision: Exclude<ApprovalStatus, 'Pending Review'>,
     feedbackNote?: string,
-  ) => void;
+  ) => Promise<void>;
   approveOrRejectDeliverable: (
     projectId: string,
     deliverableId: string,
     decision: Exclude<ApprovalStatus, 'Pending Review'>,
     feedbackNote?: string,
-  ) => void;
+  ) => Promise<void>;
   submitRequest: (
     projectId: string,
     input: {
@@ -48,29 +54,111 @@ interface PortalContextValue {
       priority: PriorityLevel;
       affectedArea: string;
     },
-  ) => void;
+  ) => Promise<void>;
   sendMessage: (
     projectId: string,
     payload: {
       kind: 'text' | 'voice';
       content: string;
-      voiceAttachment?: VoiceAttachment;
+      audioBlob?: Blob;
+      durationSeconds?: number;
+      waveformBars?: number[];
+      label?: string;
+      isSimulation?: boolean;
     },
-  ) => void;
-  markConversationRead: (projectId: string) => void;
-  markNotificationRead: (notificationId: string) => void;
-  markAllNotificationsRead: () => void;
-  resetPrototypeData: () => void;
+  ) => Promise<void>;
+  markConversationRead: (projectId: string) => Promise<void>;
+  markNotificationRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
+
+const EMPTY_STATE: PortalState = {
+  user: {
+    id: '',
+    name: '',
+    email: '',
+    role: 'Client',
+    company: '',
+    avatarInitials: 'CL',
+  },
+  projects: [],
+  conversations: [],
+  notifications: [],
+  activities: [],
+};
 
 const PortalContext = createContext<PortalContextValue | null>(null);
 
 export function PortalProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PortalState>(() => portalService.loadState());
+  const { isAuthenticated, user } = useAuth();
+  const [state, setState] = useState<PortalState>(EMPTY_STATE);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const refreshPortal = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const next = await portalService.fetchDashboardSummary();
+      setState(next);
+    } catch {
+      // Keep last known state on transient background refresh error
+    }
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    portalService.saveState(state);
-  }, [state]);
+    if (!isAuthenticated) {
+      setState(EMPTY_STATE);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoading(true);
+    portalService
+      .fetchDashboardSummary()
+      .then((next) => {
+        if (!cancelled) setState(next);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void portalService
+          .fetchDashboardSummary()
+          .then((next) => {
+            if (!cancelled) setState(next);
+          })
+          .catch(() => {});
+      }
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [isAuthenticated, user?.id]);
+
+  const replaceProject = useCallback((updated: Project) => {
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.some((p) => p.id === updated.id)
+        ? prev.projects.map((p) => (p.id === updated.id ? updated : p))
+        : [updated, ...prev.projects],
+    }));
+  }, []);
+
+  const replaceConversation = useCallback((updated: ProjectConversation) => {
+    setState((prev) => ({
+      ...prev,
+      conversations: prev.conversations.some(
+        (c) => c.projectId === updated.projectId,
+      )
+        ? prev.conversations.map((c) =>
+            c.projectId === updated.projectId ? updated : c,
+          )
+        : [updated, ...prev.conversations],
+    }));
+  }, []);
 
   const getProjectById = useCallback(
     (projectId?: string) =>
@@ -84,48 +172,56 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     [state.conversations],
   );
 
+  const createProject = useCallback(
+    async (input: CreateProjectInput): Promise<Project> => {
+      const created = await portalService.createProject(input);
+      replaceProject(created);
+      await refreshPortal();
+      return created;
+    },
+    [replaceProject, refreshPortal],
+  );
+
   const approveOrRejectRequirement = useCallback(
-    (
+    async (
       projectId: string,
       requirementId: string,
       decision: Exclude<ApprovalStatus, 'Pending Review'>,
       feedbackNote?: string,
     ) => {
-      setState((prev) =>
-        portalService.updateRequirementApproval(
-          prev,
-          projectId,
-          requirementId,
-          decision,
-          feedbackNote,
-        ),
+      const updated = await portalService.decideRequirement(
+        projectId,
+        requirementId,
+        decision,
+        feedbackNote,
       );
+      replaceProject(updated);
+      void refreshPortal();
     },
-    [],
+    [replaceProject, refreshPortal],
   );
 
   const approveOrRejectDeliverable = useCallback(
-    (
+    async (
       projectId: string,
       deliverableId: string,
       decision: Exclude<ApprovalStatus, 'Pending Review'>,
       feedbackNote?: string,
     ) => {
-      setState((prev) =>
-        portalService.updateDeliverableApproval(
-          prev,
-          projectId,
-          deliverableId,
-          decision,
-          feedbackNote,
-        ),
+      const updated = await portalService.decideDeliverable(
+        projectId,
+        deliverableId,
+        decision,
+        feedbackNote,
       );
+      replaceProject(updated);
+      void refreshPortal();
     },
-    [],
+    [replaceProject, refreshPortal],
   );
 
   const submitRequest = useCallback(
-    (
+    async (
       projectId: string,
       input: {
         type: RequestType;
@@ -135,69 +231,72 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         affectedArea: string;
       },
     ) => {
-      setState((prev) =>
-        portalService.submitClientRequest(prev, projectId, input),
-      );
+      const updated = await portalService.submitRequest(projectId, input);
+      replaceProject(updated);
+      void refreshPortal();
     },
-    [],
+    [replaceProject, refreshPortal],
   );
 
   const sendMessage = useCallback(
-    (
+    async (
       projectId: string,
       payload: {
         kind: 'text' | 'voice';
         content: string;
-        voiceAttachment?: VoiceAttachment;
+        audioBlob?: Blob;
+        durationSeconds?: number;
+        waveformBars?: number[];
+        label?: string;
+        isSimulation?: boolean;
       },
     ) => {
-      let createdId = '';
-      setState((prev) => {
-        const result = portalService.appendConversationMessage(prev, projectId, {
-          sender: 'client',
-          kind: payload.kind,
-          content: payload.content,
-          voiceAttachment: payload.voiceAttachment,
-        });
-        createdId = result.messageId;
-        return result.nextState;
-      });
-
-      // Simulate delivery confirmation locally (not fake AI voice/reply)
-      setTimeout(() => {
-        if (!createdId) return;
-        setState((prev) => ({
-          ...prev,
-          conversations: prev.conversations.map((conv) =>
-            conv.projectId === projectId
-              ? {
-                  ...conv,
-                  messages: conv.messages.map((m) =>
-                    m.id === createdId ? { ...m, status: 'delivered' } : m,
-                  ),
-                }
-              : conv,
-          ),
-        }));
-      }, 450);
+      const updated =
+        payload.kind === 'voice'
+          ? await portalService.sendVoiceMessage(projectId, {
+              audioBlob: payload.audioBlob,
+              durationSeconds: payload.durationSeconds ?? 5,
+              waveformBars: payload.waveformBars ?? [35, 60, 80, 50, 70, 45],
+              label: payload.label ?? 'Voice Message',
+              isSimulation: Boolean(payload.isSimulation),
+            })
+          : await portalService.sendTextMessage(projectId, payload.content);
+      replaceConversation(updated);
+      void refreshPortal();
     },
-    [],
+    [replaceConversation, refreshPortal],
   );
 
-  const markConversationRead = useCallback((projectId: string) => {
-    setState((prev) => portalService.markConversationRead(prev, projectId));
+  const markConversationRead = useCallback(
+    async (projectId: string) => {
+      setState((prev) => ({
+        ...prev,
+        conversations: prev.conversations.map((c) =>
+          c.projectId === projectId ? { ...c, unreadCount: 0 } : c,
+        ),
+      }));
+      const updated = await portalService.markConversationRead(projectId);
+      replaceConversation(updated);
+    },
+    [replaceConversation],
+  );
+
+  const markNotificationRead = useCallback(async (notificationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) =>
+        n.id === notificationId ? { ...n, read: true } : n,
+      ),
+    }));
+    await portalService.markNotificationRead(notificationId);
   }, []);
 
-  const markNotificationRead = useCallback((notificationId: string) => {
-    setState((prev) => portalService.markNotificationRead(prev, notificationId));
-  }, []);
-
-  const markAllNotificationsRead = useCallback(() => {
-    setState((prev) => portalService.markAllNotificationsRead(prev));
-  }, []);
-
-  const resetPrototypeData = useCallback(() => {
-    setState(portalService.resetState());
+  const markAllNotificationsRead = useCallback(async () => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+    }));
+    await portalService.markAllNotificationsRead();
   }, []);
 
   const unreadNotificationCount = useMemo(
@@ -225,11 +324,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PortalContextValue>(
     () => ({
       state,
+      isLoading,
       unreadNotificationCount,
       unreadInboxCount,
       totalPendingApprovals,
+      refreshPortal,
       getProjectById,
       getConversationByProjectId,
+      createProject,
       approveOrRejectRequirement,
       approveOrRejectDeliverable,
       submitRequest,
@@ -237,15 +339,17 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       markConversationRead,
       markNotificationRead,
       markAllNotificationsRead,
-      resetPrototypeData,
     }),
     [
       state,
+      isLoading,
       unreadNotificationCount,
       unreadInboxCount,
       totalPendingApprovals,
+      refreshPortal,
       getProjectById,
       getConversationByProjectId,
+      createProject,
       approveOrRejectRequirement,
       approveOrRejectDeliverable,
       submitRequest,
@@ -253,7 +357,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       markConversationRead,
       markNotificationRead,
       markAllNotificationsRead,
-      resetPrototypeData,
     ],
   );
 

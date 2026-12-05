@@ -1,12 +1,8 @@
 import type { ClientUser } from '../types/domain';
-import { INITIAL_PORTAL_STATE } from '../data/mockData';
-
-const AUTH_STORAGE_KEY = 'vektor_portal_auth_v1';
+import { apiRequest } from './apiClient';
 
 export interface AuthSession {
   user: ClientUser;
-  signedInAt: string;
-  rememberMe: boolean;
 }
 
 export interface LoginPayload {
@@ -15,60 +11,98 @@ export interface LoginPayload {
   rememberMe: boolean;
 }
 
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  company: string;
+  jobTitle?: string;
+  rememberMe: boolean;
+}
+
+interface AuthResponse {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: 'client' | 'owner';
+    company?: string;
+    avatarInitials: string;
+  };
+}
+
+function mapUser(u: AuthResponse['user']): ClientUser {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role === 'owner' ? 'Agency Owner' : 'Client',
+    company: u.company ?? 'Client Workspace',
+    avatarInitials: u.avatarInitials,
+  };
+}
+
 export const authService = {
-  getStoredSession(): AuthSession | null {
+  async getCurrentSession(): Promise<AuthSession | null> {
     try {
-      const localRaw = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (localRaw) return JSON.parse(localRaw) as AuthSession;
-      const sessionRaw = sessionStorage.getItem(AUTH_STORAGE_KEY);
-      if (sessionRaw) return JSON.parse(sessionRaw) as AuthSession;
-      return null;
+      const res = await apiRequest<{ user: AuthResponse['user'] | null }>(
+        '/api/auth/session',
+      );
+      return res.user ? { user: mapUser(res.user) } : null;
     } catch {
       return null;
     }
   },
 
   async signIn(payload: LoginPayload): Promise<AuthSession> {
-    await new Promise((resolve) => setTimeout(resolve, 550));
-
-    const email = payload.email.trim().toLowerCase();
-    if (!email || !email.includes('@')) {
-      throw new Error('Please enter a valid work email address.');
-    }
-    if (!payload.password || payload.password.trim().length < 6) {
-      throw new Error('Password must be at least 6 characters.');
-    }
-
-    const session: AuthSession = {
-      user: {
-        ...INITIAL_PORTAL_STATE.user,
+    const res = await apiRequest<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
         email: payload.email.trim(),
+        password: payload.password,
+        rememberMe: payload.rememberMe,
+      }),
+    });
+    return { user: mapUser(res.user) };
+  },
+
+  async register(payload: RegisterPayload): Promise<AuthSession> {
+    const res = await apiRequest<AuthResponse>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name.trim(),
+        email: payload.email.trim(),
+        password: payload.password,
+        company: payload.company.trim(),
+        jobTitle: payload.jobTitle?.trim(),
+        rememberMe: payload.rememberMe,
+      }),
+    });
+    return { user: mapUser(res.user) };
+  },
+
+  async requestPasswordReset(email: string): Promise<{ devResetToken?: string }> {
+    return apiRequest<{ ok: boolean; devResetToken?: string }>(
+      '/api/auth/forgot-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim() }),
       },
-      signedInAt: new Date().toISOString(),
-      rememberMe: payload.rememberMe,
-    };
-
-    if (payload.rememberMe) {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    } else {
-      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-    }
-
-    return session;
+    );
   },
 
-  async requestPasswordReset(email: string): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    const trimmed = email.trim();
-    if (!trimmed || !trimmed.includes('@')) {
-      throw new Error('Enter a valid email address to receive reset instructions.');
-    }
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await apiRequest('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    });
   },
 
-  signOut(): void {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    sessionStorage.removeItem(AUTH_STORAGE_KEY);
+  async signOut(): Promise<void> {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore logout network failures
+    }
   },
 };

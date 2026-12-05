@@ -11,7 +11,7 @@ import {
 import { useToast } from '../../context/ToastContext';
 import { useWorkspaceProject } from '../../layouts/ProjectWorkspaceLayout';
 import type { DeliverableType } from '../../types/domain';
-import { downloadMockDeliverable } from '../../utils/download';
+import { downloadProjectDeliverable } from '../../utils/download';
 import { formatShortDate } from '../../utils/formatters';
 
 function getFriendlyTypeLabel(type: DeliverableType): string {
@@ -128,10 +128,10 @@ export function ProjectDeliverablesTab() {
                   size="sm"
                   icon={<Download className="h-3.5 w-3.5" />}
                   onClick={() => {
-                    downloadMockDeliverable(del, project.name);
+                    downloadProjectDeliverable(project.id, del);
                     showToast({
                       title: 'Download started',
-                      description: `Saving sample file for ${del.name}.`,
+                      description: `Downloading ${del.name}.`,
                       variant: 'info',
                     });
                   }}

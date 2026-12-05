@@ -47,8 +47,9 @@ export function ProjectRequestsTab() {
   const [affectedArea, setAffectedArea] = useState('');
   const [showOptional, setShowOptional] = useState(false);
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -63,25 +64,34 @@ export function ProjectRequestsTab() {
       return;
     }
 
-    submitRequest(project.id, {
-      type,
-      title,
-      description,
-      priority,
-      affectedArea,
-    });
+    setSubmitting(true);
+    try {
+      await submitRequest(project.id, {
+        type,
+        title,
+        description,
+        priority,
+        affectedArea,
+      });
 
-    showToast({
-      title: 'Request sent',
-      description: 'Our team received your note and will review it shortly.',
-      variant: 'success',
-    });
+      showToast({
+        title: 'Request sent',
+        description: 'Our team received your note and scheduled an update.',
+        variant: 'success',
+      });
 
-    setTitle('');
-    setAffectedArea('');
-    setDescription('');
-    setPriority('Medium');
-    setShowOptional(false);
+      setTitle('');
+      setAffectedArea('');
+      setDescription('');
+      setPriority('Medium');
+      setShowOptional(false);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Unable to send request.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -231,6 +241,7 @@ export function ProjectRequestsTab() {
             type="submit"
             variant="primary"
             size="md"
+            loading={submitting}
             icon={<Send className="h-3.5 w-3.5" />}
             className="w-full"
           >

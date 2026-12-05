@@ -44,7 +44,7 @@ export function isAudioRecordingSupported(): boolean {
  * Generates a short silent/soft-chime WAV blob URL so pre-seeded prototype
  * voice messages and fallback sample attachments play cleanly in <audio>.
  */
-export function createPrototypeToneWavUrl(durationSeconds = 3): string {
+export function createPrototypeToneWavBlob(durationSeconds = 3): Blob {
   const sampleRate = 8000;
   const numSamples = sampleRate * durationSeconds;
   const buffer = new ArrayBuffer(44 + numSamples * 2);
@@ -70,7 +70,6 @@ export function createPrototypeToneWavUrl(durationSeconds = 3): string {
   writeString(36, 'data');
   view.setUint32(40, numSamples * 2, true);
 
-  // Very gentle soft pulse at start/end so audio playback advances smoothly
   for (let i = 0; i < numSamples; i += 1) {
     const t = i / sampleRate;
     const envelope = t < 0.25 ? Math.sin((t / 0.25) * Math.PI) * 0.08 : 0;
@@ -78,13 +77,14 @@ export function createPrototypeToneWavUrl(durationSeconds = 3): string {
     view.setInt16(44 + i * 2, Math.floor(sample * 32767), true);
   }
 
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return `data:audio/wav;base64,${btoa(binary)}`;
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+export function createPrototypeToneWavUrl(durationSeconds = 3): string {
+  const blob = createPrototypeToneWavBlob(durationSeconds);
+  const buffer = blob;
+  void buffer;
+  return URL.createObjectURL(blob);
 }
 
 export function generateWaveformBars(seed: number, count = 24): number[] {

@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/StatusBadge';
 import { AGENCY_BRAND } from '../../config/brand';
+import { usePortal } from '../../context/PortalContext';
 import {
   isAudioRecordingSupported,
   prototypeVoiceAdapter,
@@ -22,25 +23,35 @@ import { formatDuration } from '../../utils/formatters';
 interface LiveVoiceModalProps {
   open: boolean;
   onClose: () => void;
+  projectId: string;
   projectName: string;
 }
 
 export function LiveVoiceModal({
   open,
   onClose,
+  projectId,
   projectName,
 }: LiveVoiceModalProps) {
+  const { refreshPortal } = usePortal();
   const streamRef = useRef<MediaStream | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
 
   const [micState, setMicState] = useState<MicPermissionState>('idle');
   const [connectionState, setConnectionState] =
     useState<LiveCallConnectionState>('disconnected');
+  const [providerNotice, setProviderNotice] = useState('');
+  const [isSimulation, setIsSimulation] = useState(true);
   const [muted, setMuted] = useState(false);
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState('');
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [lastAnalystReply, setLastAnalystReply] = useState('');
 
   useEffect(() => {
     if (!open) {
+      wsRef.current?.close();
+      wsRef.current = null;
       prototypeVoiceAdapter.stopStream(streamRef.current);
       streamRef.current = null;
       setMicState('idle');
@@ -48,6 +59,8 @@ export function LiveVoiceModal({
       setMuted(false);
       setDurationSeconds(0);
       setErrorMessage('');
+      setVoiceTranscript('');
+      setLastAnalystReply('');
       return;
     }
 
@@ -75,7 +88,39 @@ export function LiveVoiceModal({
         }
         streamRef.current = stream;
         setMicState('granted');
-        setConnectionState('prototype_standby');
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(
+          `${protocol}//${window.location.host}/ws/voice?projectId=${encodeURIComponent(projectId)}`,
+        );
+        wsRef.current = ws;
+
+        ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data as string) as {
+              type?: string;
+              isSimulation?: boolean;
+              message?: string;
+              text?: string;
+            };
+            if (payload.type === 'session_ready') {
+              setIsSimulation(Boolean(payload.isSimulation));
+              setProviderNotice(payload.message ?? '');
+              setConnectionState('prototype_standby');
+            } else if (payload.type === 'analyst_response' && payload.text) {
+              setLastAnalystReply(payload.text);
+              void refreshPortal();
+            }
+          } catch {
+            // Ignore malformed message
+          }
+        };
+
+        ws.onerror = () => {
+          if (!cancelled) {
+            setConnectionState('prototype_standby');
+          }
+        };
       } catch (err) {
         if (cancelled) return;
         const msg =
@@ -92,10 +137,12 @@ export function LiveVoiceModal({
 
     return () => {
       cancelled = true;
+      wsRef.current?.close();
+      wsRef.current = null;
       prototypeVoiceAdapter.stopStream(streamRef.current);
       streamRef.current = null;
     };
-  }, [open]);
+  }, [open, projectId, refreshPortal]);
 
   useEffect(() => {
     if (!open || connectionState !== 'prototype_standby') return;
@@ -115,7 +162,20 @@ export function LiveVoiceModal({
     }
   };
 
+  const handleSendSpeechTurn = () => {
+    const text = voiceTranscript.trim();
+    if (!text || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    wsRef.current.send(
+      JSON.stringify({ type: 'speech_turn', transcript: text }),
+    );
+    setVoiceTranscript('');
+  };
+
   const handleEndCall = () => {
+    wsRef.current?.close();
+    wsRef.current = null;
     prototypeVoiceAdapter.stopStream(streamRef.current);
     streamRef.current = null;
     onClose();
@@ -125,18 +185,18 @@ export function LiveVoiceModal({
     <Modal
       open={open}
       onClose={handleEndCall}
-      title="Voice Call (Preview)"
+      title="Voice Call"
       description={`${projectName} • ${AGENCY_BRAND.businessAnalystName}`}
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
         <div className="rounded-[var(--radius-md)] border border-[var(--border-cyan)] bg-[var(--accent-secondary-muted)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
           <p className="font-semibold text-[var(--accent-secondary)]">
-            Voice Call Preview
+            {isSimulation ? 'Voice Call (Development Simulation)' : 'Live Voice Connected'}
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            Live calling is not connected yet. Your microphone and call controls
-            work locally to preview the experience.
+            {providerNotice ||
+              'Connected to agency voice session channel. External real-time voice provider keys are not configured yet.'}
           </p>
         </div>
 
@@ -167,7 +227,9 @@ export function LiveVoiceModal({
             <Badge
               label={
                 connectionState === 'prototype_standby'
-                  ? 'Preview Ready • Not Connected'
+                  ? isSimulation
+                    ? 'Simulation Channel Ready'
+                    : 'Live Voice Connected'
                   : connectionState === 'checking_mic'
                     ? 'Checking Microphone…'
                     : connectionState === 'error'
@@ -211,6 +273,36 @@ export function LiveVoiceModal({
             {formatDuration(durationSeconds)}
           </p>
         </div>
+
+        {connectionState === 'prototype_standby' && (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={voiceTranscript}
+                onChange={(e) => setVoiceTranscript(e.target.value)}
+                placeholder="Simulate speaking to your analyst…"
+                className="h-9 flex-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 text-xs text-[var(--text-primary)] focus-ring"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleSendSpeechTurn}
+                disabled={!voiceTranscript.trim()}
+              >
+                Speak
+              </Button>
+            </div>
+            {lastAnalystReply && (
+              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-3 text-xs text-[var(--text-secondary)]">
+                <span className="font-semibold text-[var(--accent-secondary)]">
+                  Analyst reply:{' '}
+                </span>
+                {lastAnalystReply}
+              </div>
+            )}
+          </div>
+        )}
 
         {errorMessage && (
           <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-danger)] bg-[var(--status-danger-muted)] px-3.5 py-2.5 text-xs text-[var(--status-danger)]">

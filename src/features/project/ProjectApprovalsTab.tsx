@@ -38,6 +38,7 @@ export function ProjectApprovalsTab() {
   const [feedbackNote, setFeedbackNote] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
   const [showHistory, setShowHistory] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const pendingRequirements = project.requirements.filter(
     (r) => r.status === 'Pending Review',
@@ -53,22 +54,44 @@ export function ProjectApprovalsTab() {
     (d) => d.status !== 'Pending Review',
   );
 
-  const handleApproveRequirement = (id: string, title: string) => {
-    approveOrRejectRequirement(project.id, id, 'Approved');
-    showToast({
-      title: 'Approved',
-      description: `You approved "${title}".`,
-      variant: 'success',
-    });
+  const handleApproveRequirement = async (id: string, title: string) => {
+    setBusyId(id);
+    try {
+      await approveOrRejectRequirement(project.id, id, 'Approved');
+      showToast({
+        title: 'Approved',
+        description: `You approved "${title}".`,
+        variant: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Action failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleApproveDeliverable = (id: string, name: string) => {
-    approveOrRejectDeliverable(project.id, id, 'Approved');
-    showToast({
-      title: 'Approved',
-      description: `You approved "${name}".`,
-      variant: 'success',
-    });
+  const handleApproveDeliverable = async (id: string, name: string) => {
+    setBusyId(id);
+    try {
+      await approveOrRejectDeliverable(project.id, id, 'Approved');
+      showToast({
+        title: 'Approved',
+        description: `You approved "${name}".`,
+        variant: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Action failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const openRevisionModal = (target: RevisionTarget) => {
@@ -77,7 +100,7 @@ export function ProjectApprovalsTab() {
     setFeedbackError('');
   };
 
-  const submitRevisionFeedback = () => {
+  const submitRevisionFeedback = async () => {
     if (!revisionTarget) return;
     const trimmed = feedbackNote.trim();
     if (trimmed.length < 6) {
@@ -87,29 +110,38 @@ export function ProjectApprovalsTab() {
       return;
     }
 
-    if (revisionTarget.kind === 'requirement') {
-      approveOrRejectRequirement(
-        project.id,
-        revisionTarget.id,
-        'Changes Requested',
-        trimmed,
-      );
-    } else {
-      approveOrRejectDeliverable(
-        project.id,
-        revisionTarget.id,
-        'Changes Requested',
-        trimmed,
-      );
-    }
+    setBusyId(revisionTarget.id);
+    try {
+      if (revisionTarget.kind === 'requirement') {
+        await approveOrRejectRequirement(
+          project.id,
+          revisionTarget.id,
+          'Changes Requested',
+          trimmed,
+        );
+      } else {
+        await approveOrRejectDeliverable(
+          project.id,
+          revisionTarget.id,
+          'Changes Requested',
+          trimmed,
+        );
+      }
 
-    showToast({
-      title: 'Change request sent',
-      description: `We received your feedback for ${revisionTarget.label}.`,
-      variant: 'warning',
-    });
-    setRevisionTarget(null);
-    setFeedbackNote('');
+      showToast({
+        title: 'Change request sent',
+        description: `We received your feedback for ${revisionTarget.label}.`,
+        variant: 'warning',
+      });
+      setRevisionTarget(null);
+      setFeedbackNote('');
+    } catch (err) {
+      setFeedbackError(
+        err instanceof Error ? err.message : 'Unable to send feedback.',
+      );
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const totalPending = pendingRequirements.length + pendingDeliverables.length;
@@ -182,8 +214,9 @@ export function ProjectApprovalsTab() {
                   <Button
                     variant="primary"
                     size="sm"
+                    loading={busyId === del.id}
                     icon={<Check className="h-3.5 w-3.5" />}
-                    onClick={() => handleApproveDeliverable(del.id, del.name)}
+                    onClick={() => void handleApproveDeliverable(del.id, del.name)}
                   >
                     Approve
                   </Button>
@@ -233,8 +266,9 @@ export function ProjectApprovalsTab() {
                   <Button
                     variant="primary"
                     size="sm"
+                    loading={busyId === req.id}
                     icon={<Check className="h-3.5 w-3.5" />}
-                    onClick={() => handleApproveRequirement(req.id, req.title)}
+                    onClick={() => void handleApproveRequirement(req.id, req.title)}
                   >
                     Approve
                   </Button>

@@ -10,7 +10,6 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  RotateCcw,
   X,
 } from 'lucide-react';
 import {
@@ -48,7 +47,6 @@ export function AppShell() {
     getProjectById,
     markNotificationRead,
     markAllNotificationsRead,
-    resetPrototypeData,
   } = usePortal();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -114,24 +112,14 @@ export function AppShell() {
         ? 'Messages'
         : 'Home';
 
-  const handleSignOut = () => {
-    signOut();
+  const handleSignOut = async () => {
+    await signOut();
     showToast({
       title: 'Signed out',
       description: 'You have signed out safely.',
       variant: 'info',
     });
     navigate('/login');
-  };
-
-  const handleResetDemo = () => {
-    resetPrototypeData();
-    setProfileOpen(false);
-    showToast({
-      title: 'Sample data restored',
-      description: 'Projects, approvals, and messages were reset to default.',
-      variant: 'info',
-    });
   };
 
   const renderSidebarContent = (isMobile: boolean) => {
@@ -459,14 +447,6 @@ export function AppShell() {
                     </p>
                   </div>
                   <div className="py-1">
-                    <button
-                      type="button"
-                      onClick={handleResetDemo}
-                      className="flex w-full items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      Reset Sample Data
-                    </button>
                     <button
                       type="button"
                       onClick={handleSignOut}

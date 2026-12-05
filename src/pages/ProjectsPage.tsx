@@ -4,9 +4,11 @@ import {
   Calendar,
   Clock,
   FolderKanban,
+  Plus,
   Search,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { NewProjectModal } from '../components/NewProjectModal';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -33,6 +35,7 @@ export function ProjectsPage() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | ProjectStatus>('All');
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -59,8 +62,18 @@ export function ProjectsPage() {
             Choose a project to check progress, view files, or chat with us.
           </p>
         </div>
-        <div className="font-mono-num text-xs text-[var(--text-muted)]">
-          Showing {filteredProjects.length} of {state.projects.length}
+        <div className="flex items-center gap-3">
+          <span className="font-mono-num text-xs text-[var(--text-muted)]">
+            Showing {filteredProjects.length} of {state.projects.length}
+          </span>
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => setNewProjectOpen(true)}
+          >
+            New Project
+          </Button>
         </div>
       </div>
 
@@ -206,6 +219,11 @@ export function ProjectsPage() {
           })}
         </div>
       )}
+
+      <NewProjectModal
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+      />
     </div>
   );
 }

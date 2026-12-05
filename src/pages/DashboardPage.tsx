@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -5,8 +6,10 @@ import {
   ClipboardCheck,
   FolderKanban,
   MessageSquare,
+  Plus,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { NewProjectModal } from '../components/NewProjectModal';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { ProgressBar } from '../components/ui/ProgressBar';
@@ -27,6 +30,7 @@ export function DashboardPage() {
     totalPendingApprovals,
   } = usePortal();
   const navigate = useNavigate();
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
 
   const activeProjects = state.projects.filter(
     (p) => p.status !== 'Completed',
@@ -89,12 +93,20 @@ export function DashboardPage() {
             )}
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
             size="md"
             icon={<FolderKanban className="h-4 w-4" />}
             onClick={() => navigate('/projects')}
           >
             View My Projects
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            icon={<Plus className="h-4 w-4" />}
+            onClick={() => setNewProjectOpen(true)}
+          >
+            New Project
           </Button>
         </div>
       </section>
@@ -396,6 +408,11 @@ export function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      <NewProjectModal
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+      />
     </div>
   );
 }
