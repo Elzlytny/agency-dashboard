@@ -5,18 +5,12 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  FileBox,
   FolderKanban,
-  GitPullRequest,
-  Inbox,
-  LayoutDashboard,
-  ListChecks,
+  Home,
   LogOut,
   Menu,
   MessageSquare,
   RotateCcw,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import {
@@ -27,7 +21,11 @@ import {
   useParams,
 } from 'react-router-dom';
 import { BrandMark } from '../components/ui/BrandMark';
-import { Badge, getProjectStatusTone } from '../components/ui/StatusBadge';
+import {
+  Badge,
+  getProjectStatusLabel,
+  getProjectStatusTone,
+} from '../components/ui/StatusBadge';
 import { AGENCY_BRAND } from '../config/brand';
 import { useAuth } from '../context/AuthContext';
 import { usePortal } from '../context/PortalContext';
@@ -48,7 +46,6 @@ export function AppShell() {
     unreadNotificationCount,
     unreadInboxCount,
     getProjectById,
-    getConversationByProjectId,
     markNotificationRead,
     markAllNotificationsRead,
     resetPrototypeData,
@@ -67,7 +64,6 @@ export function AppShell() {
   const profileRef = useRef<HTMLDivElement | null>(null);
 
   const activeProject = getProjectById(projectId);
-  const activeConversation = getConversationByProjectId(projectId);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -77,10 +73,7 @@ export function AppShell() {
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
-      if (
-        notifRef.current &&
-        !notifRef.current.contains(e.target as Node)
-      ) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setNotificationsOpen(false);
       }
       if (
@@ -96,9 +89,9 @@ export function AppShell() {
 
   const mainNavItems: NavItem[] = [
     {
-      label: 'Dashboard',
+      label: 'Home',
       to: '/dashboard',
-      icon: <LayoutDashboard className="h-4 w-4 shrink-0" />,
+      icon: <Home className="h-4 w-4 shrink-0" />,
     },
     {
       label: 'My Projects',
@@ -106,79 +99,26 @@ export function AppShell() {
       icon: <FolderKanban className="h-4 w-4 shrink-0" />,
     },
     {
-      label: 'Agency Inbox',
+      label: 'Messages',
       to: '/inbox',
-      icon: <Inbox className="h-4 w-4 shrink-0" />,
+      icon: <MessageSquare className="h-4 w-4 shrink-0" />,
       badge: unreadInboxCount > 0 ? unreadInboxCount : undefined,
     },
   ];
-
-  const pendingProjectApprovals = activeProject
-    ? activeProject.requirements.filter((r) => r.status === 'Pending Review')
-        .length +
-      activeProject.deliverables.filter((d) => d.status === 'Pending Review')
-        .length
-    : 0;
-
-  const projectNavItems: NavItem[] = activeProject
-    ? [
-        {
-          label: 'Overview',
-          to: `/projects/${activeProject.id}/overview`,
-          icon: <LayoutDashboard className="h-4 w-4 shrink-0" />,
-        },
-        {
-          label: 'Requirements',
-          to: `/projects/${activeProject.id}/requirements`,
-          icon: <ListChecks className="h-4 w-4 shrink-0" />,
-        },
-        {
-          label: 'Progress',
-          to: `/projects/${activeProject.id}/progress`,
-          icon: <TrendingUp className="h-4 w-4 shrink-0" />,
-        },
-        {
-          label: 'Approvals',
-          to: `/projects/${activeProject.id}/approvals`,
-          icon: <ClipboardCheck className="h-4 w-4 shrink-0" />,
-          badge:
-            pendingProjectApprovals > 0 ? pendingProjectApprovals : undefined,
-        },
-        {
-          label: 'Deliverables',
-          to: `/projects/${activeProject.id}/deliverables`,
-          icon: <FileBox className="h-4 w-4 shrink-0" />,
-        },
-        {
-          label: 'Requests & Revisions',
-          to: `/projects/${activeProject.id}/requests`,
-          icon: <GitPullRequest className="h-4 w-4 shrink-0" />,
-        },
-        {
-          label: 'Agency Conversation',
-          to: `/projects/${activeProject.id}/conversation`,
-          icon: <MessageSquare className="h-4 w-4 shrink-0" />,
-          badge:
-            activeConversation && activeConversation.unreadCount > 0
-              ? activeConversation.unreadCount
-              : undefined,
-        },
-      ]
-    : [];
 
   const pageContextTitle = activeProject
     ? activeProject.name
     : location.pathname.startsWith('/projects')
       ? 'My Projects'
       : location.pathname.startsWith('/inbox')
-        ? 'Agency Inbox'
-        : 'Client Overview';
+        ? 'Messages'
+        : 'Home';
 
   const handleSignOut = () => {
     signOut();
     showToast({
       title: 'Signed out',
-      description: 'Your client portal session has been closed.',
+      description: 'You have signed out safely.',
       variant: 'info',
     });
     navigate('/login');
@@ -188,8 +128,8 @@ export function AppShell() {
     resetPrototypeData();
     setProfileOpen(false);
     showToast({
-      title: 'Prototype data reset',
-      description: 'Restored initial projects, approvals, and messages.',
+      title: 'Sample data restored',
+      description: 'Projects, approvals, and messages were reset to default.',
       variant: 'info',
     });
   };
@@ -241,126 +181,92 @@ export function AppShell() {
           )}
         </div>
 
-        {/* Navigation Links */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-          <div>
-            {!collapsed && (
-              <p className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-subtle)]">
-                Workspace
+        {/* Simplified 3-Item Primary Navigation */}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          <nav className="space-y-1" aria-label="Primary navigation">
+            {mainNavItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/projects' && Boolean(activeProject)}
+                title={collapsed ? item.label : undefined}
+                className={({ isActive }) =>
+                  `flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)] border border-[var(--border-accent)]'
+                      : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] border border-transparent'
+                  }`
+                }
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  {item.icon}
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </span>
+                {!collapsed && item.badge !== undefined && (
+                  <span className="font-mono-num rounded px-1.5 py-0.5 text-[11px] font-semibold bg-[var(--bg-surface-elevated)] text-[var(--accent-secondary)] border border-[var(--border-cyan)]">
+                    {item.badge}
+                  </span>
+                )}
+              </NavLink>
+            ))}
+          </nav>
+
+          {/* Compact Contextual Project Summary when inside a project */}
+          {activeProject && !collapsed && (
+            <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">
+                  Open Project
+                </span>
+                <Badge
+                  label={getProjectStatusLabel(activeProject.status)}
+                  tone={getProjectStatusTone(activeProject.status)}
+                />
+              </div>
+              <p className="text-xs font-semibold text-[var(--text-primary)] leading-snug">
+                {activeProject.name}
               </p>
-            )}
-            <nav className="space-y-1" aria-label="Primary navigation">
-              {mainNavItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/projects' && Boolean(activeProject)}
-                  title={collapsed ? item.label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between rounded-[var(--radius-md)] px-2.5 py-2 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)] border border-[var(--border-accent)]'
-                        : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] border border-transparent'
-                    }`
-                  }
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    {item.icon}
-                    {!collapsed && (
-                      <span className="truncate">{item.label}</span>
-                    )}
-                  </span>
-                  {!collapsed && item.badge !== undefined && (
-                    <span className="font-mono-num rounded px-1.5 py-0.5 text-[11px] font-semibold bg-[var(--bg-surface-elevated)] text-[var(--accent-secondary)] border border-[var(--border-cyan)]">
-                      {item.badge}
-                    </span>
-                  )}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
-
-          {activeProject && (
-            <div className="border-t border-[var(--border-subtle)] pt-4">
-              {!collapsed ? (
-                <div className="mb-2.5 px-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-secondary)]">
-                      {activeProject.code}
-                    </span>
-                    <Badge
-                      label={activeProject.status}
-                      tone={getProjectStatusTone(activeProject.status)}
-                    />
-                  </div>
-                  <p className="mt-1 truncate text-xs font-semibold text-[var(--text-primary)]">
-                    {activeProject.name}
-                  </p>
-                </div>
-              ) : (
-                <div className="mb-2 flex justify-center">
-                  <span
-                    className="font-mono-num rounded bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-secondary)] border border-[var(--border-subtle)]"
-                    title={activeProject.name}
-                  >
-                    {activeProject.code.split('-')[0]}
-                  </span>
-                </div>
-              )}
-
-              <nav className="space-y-1" aria-label="Project navigation">
-                {projectNavItems.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    title={collapsed ? item.label : undefined}
-                    className={({ isActive }) =>
-                      `flex items-center justify-between rounded-[var(--radius-md)] px-2.5 py-2 text-[13px] font-medium transition-colors ${
-                        isActive
-                          ? 'bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] border border-[var(--border-default)]'
-                          : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] border border-transparent'
-                      }`
-                    }
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      {item.icon}
-                      {!collapsed && (
-                        <span className="truncate">{item.label}</span>
-                      )}
-                    </span>
-                    {!collapsed && item.badge !== undefined && (
-                      <span className="font-mono-num rounded px-1.5 py-0.5 text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                        {item.badge}
-                      </span>
-                    )}
-                  </NavLink>
-                ))}
-              </nav>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(`/projects/${activeProject.id}/conversation`)
+                }
+                className="w-full rounded-[var(--radius-md)] border border-[var(--border-cyan)] bg-[var(--accent-secondary-muted)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-secondary)] hover:bg-[rgba(34,211,238,0.18)] transition-colors cursor-pointer"
+              >
+                Message About This Project
+              </button>
             </div>
           )}
         </div>
 
-        {/* Agency Footer */}
+        {/* Friendly Agency Support Footer */}
         <div className="border-t border-[var(--border-subtle)] p-3">
           {!collapsed ? (
-            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/inbox')}
+              className="w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--border-default)] cursor-pointer"
+            >
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" />
                 <span className="text-xs font-medium text-[var(--text-primary)]">
-                  Delivery Desk Online
+                  Your Team is Available
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Direct Business Analyst channel active across your projects.
+                Have a question? Send us a message anytime.
               </p>
-            </div>
+            </button>
           ) : (
-            <div
-              className="flex justify-center py-1"
-              title="Delivery Desk Online"
+            <button
+              type="button"
+              onClick={() => navigate('/inbox')}
+              className="flex w-full justify-center py-1 cursor-pointer"
+              title="Messages — Your Team is Available"
+              aria-label="Open messages"
             >
               <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
-            </div>
+            </button>
           )}
         </div>
       </div>
@@ -410,7 +316,7 @@ export function AppShell() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                <span>{user?.company ?? 'Client Portal'}</span>
+                <span>{user?.company ?? 'Client Home'}</span>
                 <span>/</span>
                 <span className="truncate font-medium text-[var(--text-primary)]">
                   {pageContextTitle}
@@ -423,7 +329,7 @@ export function AppShell() {
             {/* Quick Project Switcher */}
             <div className="hidden md:block">
               <select
-                aria-label="Quick switch project"
+                aria-label="Switch project"
                 value={activeProject?.id ?? ''}
                 onChange={(e) => {
                   const id = e.target.value;
@@ -432,11 +338,11 @@ export function AppShell() {
                 className="h-8 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-secondary)] focus-ring cursor-pointer"
               >
                 <option value="" disabled>
-                  Jump to project…
+                  Switch project…
                 </option>
                 {state.projects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.code} — {p.name}
+                    {p.name}
                   </option>
                 ))}
               </select>
@@ -469,7 +375,8 @@ export function AppShell() {
                         Notifications
                       </h3>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        {unreadNotificationCount} unread agency updates
+                        {unreadNotificationCount} unread update
+                        {unreadNotificationCount === 1 ? '' : 's'}
                       </p>
                     </div>
                     {unreadNotificationCount > 0 && (
@@ -533,7 +440,7 @@ export function AppShell() {
                   {user?.avatarInitials ?? 'CL'}
                 </span>
                 <span className="hidden sm:block text-xs font-medium text-[var(--text-primary)]">
-                  {user?.name ?? 'Client User'}
+                  {user?.name ?? 'Client'}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
               </button>
@@ -548,7 +455,7 @@ export function AppShell() {
                       {user?.email}
                     </p>
                     <p className="mt-1 text-[10px] uppercase tracking-wider text-[var(--accent-secondary)]">
-                      {user?.role} • {user?.company}
+                      {user?.company}
                     </p>
                   </div>
                   <div className="py-1">
@@ -558,7 +465,7 @@ export function AppShell() {
                       className="flex w-full items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      Reset Prototype Data
+                      Reset Sample Data
                     </button>
                     <button
                       type="button"
@@ -577,7 +484,7 @@ export function AppShell() {
 
         {/* Scrollable Workspace Content */}
         <main className="flex-1 overflow-y-auto bg-[var(--bg-canvas)] px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-6xl">
             <Outlet />
           </div>
         </main>

@@ -21,7 +21,9 @@ export type RequirementCategory =
 export type RequestType =
   | 'Bug Report'
   | 'Change Request'
-  | 'Minor Revision';
+  | 'Minor Revision'
+  | 'New Feature'
+  | 'General Question';
 
 export type RequestStatus =
   | 'Submitted'

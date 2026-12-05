@@ -3,6 +3,7 @@ import type {
   ConversationStatus,
   PriorityLevel,
   ProjectStatus,
+  RequirementCategory,
   RequestStatus,
   RequestType,
 } from '../../types/domain';
@@ -53,6 +54,19 @@ export function Badge({
   );
 }
 
+export function getProjectStatusLabel(status: ProjectStatus): string {
+  switch (status) {
+    case 'In Progress':
+      return 'In Progress';
+    case 'Awaiting Approval':
+      return 'Needs Your Approval';
+    case 'Completed':
+      return 'Completed';
+    case 'On Hold':
+      return 'Paused';
+  }
+}
+
 export function getProjectStatusTone(status: ProjectStatus): BadgeTone {
   switch (status) {
     case 'In Progress':
@@ -66,6 +80,17 @@ export function getProjectStatusTone(status: ProjectStatus): BadgeTone {
   }
 }
 
+export function getApprovalLabel(status: ApprovalStatus): string {
+  switch (status) {
+    case 'Approved':
+      return 'Approved';
+    case 'Pending Review':
+      return 'Waiting for Review';
+    case 'Changes Requested':
+      return 'Changes Requested';
+  }
+}
+
 export function getApprovalTone(status: ApprovalStatus): BadgeTone {
   switch (status) {
     case 'Approved':
@@ -74,6 +99,19 @@ export function getApprovalTone(status: ApprovalStatus): BadgeTone {
       return 'amber';
     case 'Changes Requested':
       return 'red';
+  }
+}
+
+export function getPriorityLabel(priority: PriorityLevel): string {
+  switch (priority) {
+    case 'Critical':
+      return 'Urgent';
+    case 'High':
+      return 'Important';
+    case 'Medium':
+      return 'Normal';
+    case 'Low':
+      return 'Low';
   }
 }
 
@@ -90,14 +128,44 @@ export function getPriorityTone(priority: PriorityLevel): BadgeTone {
   }
 }
 
+export function getRequestTypeLabel(type: RequestType): string {
+  switch (type) {
+    case 'Bug Report':
+      return 'Report a Problem';
+    case 'Change Request':
+      return 'Request a Change';
+    case 'Minor Revision':
+      return 'Small Adjustment';
+    case 'New Feature':
+      return 'New Idea';
+    case 'General Question':
+      return 'Question';
+  }
+}
+
 export function getRequestTypeTone(type: RequestType): BadgeTone {
   switch (type) {
     case 'Bug Report':
       return 'red';
     case 'Change Request':
+    case 'New Feature':
       return 'cyan';
     case 'Minor Revision':
+    case 'General Question':
       return 'neutral';
+  }
+}
+
+export function getRequestStatusLabel(status: RequestStatus): string {
+  switch (status) {
+    case 'Submitted':
+      return 'Received';
+    case 'Under Review':
+      return 'Reviewing';
+    case 'Scheduled':
+      return 'Planned';
+    case 'Resolved':
+      return 'Done';
   }
 }
 
@@ -114,6 +182,17 @@ export function getRequestStatusTone(status: RequestStatus): BadgeTone {
   }
 }
 
+export function getConversationStatusLabel(status: ConversationStatus): string {
+  switch (status) {
+    case 'Awaiting Client':
+      return 'Waiting for Your Reply';
+    case 'Active':
+      return 'Active';
+    case 'Resolved':
+      return 'Completed';
+  }
+}
+
 export function getConversationStatusTone(
   status: ConversationStatus,
 ): BadgeTone {
@@ -124,5 +203,20 @@ export function getConversationStatusTone(
       return 'cyan';
     case 'Resolved':
       return 'green';
+  }
+}
+
+export function getCategoryLabel(category: RequirementCategory): string {
+  switch (category) {
+    case 'Core Feature':
+      return 'Core Features';
+    case 'Security':
+      return 'Account & Security';
+    case 'Integration':
+      return 'Connected Tools';
+    case 'UX / UI':
+      return 'Look & Feel';
+    case 'Performance':
+      return 'Speed & Reliability';
   }
 }

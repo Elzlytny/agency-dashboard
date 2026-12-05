@@ -18,7 +18,11 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import { Badge, getConversationStatusTone } from '../../components/ui/StatusBadge';
+import {
+  Badge,
+  getConversationStatusLabel,
+  getConversationStatusTone,
+} from '../../components/ui/StatusBadge';
 import { AGENCY_BRAND } from '../../config/brand';
 import { usePortal } from '../../context/PortalContext';
 import { useToast } from '../../context/ToastContext';
@@ -49,7 +53,6 @@ export function AgencyConversationTab() {
   const [draftText, setDraftText] = useState('');
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
 
-  // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState('');
@@ -98,13 +101,13 @@ export function AgencyConversationTab() {
     if (pendingVoice) {
       sendMessage(project.id, {
         kind: 'voice',
-        content: `Voice note (${formatDuration(pendingVoice.durationSeconds)})`,
+        content: `Voice message (${formatDuration(pendingVoice.durationSeconds)})`,
         voiceAttachment: pendingVoice,
       });
       setPendingVoice(null);
       showToast({
         title: 'Voice message sent',
-        description: 'Delivered to your Business Analyst thread (prototype).',
+        description: 'Added to your conversation.',
         variant: 'success',
       });
       return;
@@ -131,7 +134,7 @@ export function AgencyConversationTab() {
     setVoiceError('');
     if (!isAudioRecordingSupported()) {
       setVoiceError(
-        'Audio recording is not supported in this browser. You can attach a simulated prototype voice sample instead.',
+        'Audio recording is not available in this browser. You can attach a sample voice clip instead.',
       );
       return;
     }
@@ -179,10 +182,8 @@ export function AgencyConversationTab() {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Microphone permission denied or no microphone detected.';
-      setVoiceError(
-        `${msg} You can attach a simulated prototype voice sample below.`,
-      );
+          : 'Microphone access was blocked or no microphone was found.';
+      setVoiceError(`${msg} You can attach a sample voice clip below.`);
       setIsRecording(false);
     }
   };
@@ -221,7 +222,7 @@ export function AgencyConversationTab() {
       audioUrl: url,
       waveformBars: generateWaveformBars(duration * 99),
       isPrototypeSample: true,
-      label: 'Simulated Voice Sample',
+      label: 'Sample Voice Note',
     });
   };
 
@@ -244,7 +245,7 @@ export function AgencyConversationTab() {
                   {AGENCY_BRAND.businessAnalystName}
                 </h2>
                 <Badge
-                  label={conversation.status}
+                  label={getConversationStatusLabel(conversation.status)}
                   tone={getConversationStatusTone(conversation.status)}
                 />
               </div>
@@ -261,7 +262,7 @@ export function AgencyConversationTab() {
               icon={<PhoneCall className="h-3.5 w-3.5" />}
               onClick={() => setLiveVoiceOpen(true)}
             >
-              Live Voice (Prototype)
+              Voice Call
             </Button>
           </div>
         </div>
@@ -358,7 +359,7 @@ export function AgencyConversationTab() {
               <div className="flex items-center gap-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--status-danger)] animate-pulse" />
                 <span className="text-xs font-medium text-[var(--text-primary)]">
-                  Recording voice note…
+                  Recording voice message…
                 </span>
                 <span className="font-mono-num text-xs font-semibold text-[var(--status-danger)]">
                   {formatDuration(recordingSeconds)}
@@ -371,7 +372,7 @@ export function AgencyConversationTab() {
                   icon={<Trash2 className="h-3.5 w-3.5" />}
                   onClick={cancelVoiceRecording}
                 >
-                  Discard
+                  Cancel
                 </Button>
                 <Button
                   variant="primary"
@@ -412,7 +413,7 @@ export function AgencyConversationTab() {
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={`Write a message to ${AGENCY_BRAND.businessAnalystName}… (Enter to send)`}
+                placeholder="Write a message to your Business Analyst… (press Enter to send)"
                 aria-label="Message input"
                 className="min-h-[60px] flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
               />
@@ -422,9 +423,11 @@ export function AgencyConversationTab() {
                   <Button
                     variant="secondary"
                     size="md"
-                    icon={<Mic className="h-4 w-4 text-[var(--accent-secondary)]" />}
+                    icon={
+                      <Mic className="h-4 w-4 text-[var(--accent-secondary)]" />
+                    }
                     onClick={startVoiceRecording}
-                    title="Record voice note (uses browser microphone)"
+                    title="Record a voice message"
                   >
                     Voice Note
                   </Button>
@@ -432,7 +435,7 @@ export function AgencyConversationTab() {
                     variant="outline"
                     size="md"
                     onClick={attachSimulatedSample}
-                    title="Attach simulated prototype voice clip"
+                    title="Attach a sample voice clip"
                   >
                     Sample Clip
                   </Button>
@@ -452,8 +455,8 @@ export function AgencyConversationTab() {
           )}
 
           <p className="text-[11px] text-[var(--text-subtle)]">
-            Voice Note & Live Voice are frontend prototypes ready for backend
-            audio storage and WebRTC voice provider integration.
+            Voice notes and voice calls are currently local previews and not
+            connected to a live call server yet.
           </p>
         </form>
       </Card>

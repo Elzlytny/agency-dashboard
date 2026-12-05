@@ -2,9 +2,8 @@ import { useState } from 'react';
 import {
   Check,
   CheckCircle2,
-  ClipboardCheck,
-  FileBox,
-  ListChecks,
+  ChevronDown,
+  ChevronUp,
   MessageSquareWarning,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -13,8 +12,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import {
   Badge,
+  getApprovalLabel,
   getApprovalTone,
-  getPriorityTone,
 } from '../../components/ui/StatusBadge';
 import { usePortal } from '../../context/PortalContext';
 import { useToast } from '../../context/ToastContext';
@@ -38,6 +37,7 @@ export function ProjectApprovalsTab() {
   );
   const [feedbackNote, setFeedbackNote] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
 
   const pendingRequirements = project.requirements.filter(
     (r) => r.status === 'Pending Review',
@@ -56,8 +56,8 @@ export function ProjectApprovalsTab() {
   const handleApproveRequirement = (id: string, title: string) => {
     approveOrRejectRequirement(project.id, id, 'Approved');
     showToast({
-      title: 'Requirement approved',
-      description: `${title} has been signed off.`,
+      title: 'Approved',
+      description: `You approved "${title}".`,
       variant: 'success',
     });
   };
@@ -65,8 +65,8 @@ export function ProjectApprovalsTab() {
   const handleApproveDeliverable = (id: string, name: string) => {
     approveOrRejectDeliverable(project.id, id, 'Approved');
     showToast({
-      title: 'Deliverable accepted',
-      description: `${name} marked as approved.`,
+      title: 'Approved',
+      description: `You approved "${name}".`,
       variant: 'success',
     });
   };
@@ -82,7 +82,7 @@ export function ProjectApprovalsTab() {
     const trimmed = feedbackNote.trim();
     if (trimmed.length < 6) {
       setFeedbackError(
-        'Please describe the requested changes (at least 6 characters).',
+        'Please tell us briefly what you would like changed.',
       );
       return;
     }
@@ -104,8 +104,8 @@ export function ProjectApprovalsTab() {
     }
 
     showToast({
-      title: 'Revision requested',
-      description: `Feedback recorded for ${revisionTarget.label}.`,
+      title: 'Change request sent',
+      description: `We received your feedback for ${revisionTarget.label}.`,
       variant: 'warning',
     });
     setRevisionTarget(null);
@@ -113,237 +113,221 @@ export function ProjectApprovalsTab() {
   };
 
   const totalPending = pendingRequirements.length + pendingDeliverables.length;
+  const totalHistory =
+    reviewedRequirements.length + reviewedDeliverables.length;
 
   return (
     <div className="space-y-6">
       {totalPending === 0 ? (
         <EmptyState
-          icon={<CheckCircle2 className="h-5 w-5 text-[var(--accent-primary)]" />}
-          title="All pending approvals cleared"
-          description="There are no requirements or deliverables currently waiting for your sign-off in this project."
+          icon={
+            <CheckCircle2 className="h-5 w-5 text-[var(--accent-primary)]" />
+          }
+          title="Everything is approved"
+          description="You’re all caught up — nothing is waiting for your review right now."
         />
       ) : (
-        <div className="space-y-6">
-          {/* Pending Requirements */}
-          {pendingRequirements.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <ListChecks className="h-4 w-4 text-amber-400" />
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                  Requirements Awaiting Approval ({pendingRequirements.length})
-                </h2>
-              </div>
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">
+              Please Review & Approve ({totalPending})
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Let us know if these items look good to move forward, or tell us
+              if you’d like changes.
+            </p>
+          </div>
 
-              <div className="space-y-3">
-                {pendingRequirements.map((req) => (
-                  <Card
-                    key={req.id}
-                    className="p-5 border-amber-500/30 bg-[var(--bg-surface-elevated)]"
+          {/* Pending Files / Previews */}
+          {pendingDeliverables.map((del) => (
+            <Card
+              key={del.id}
+              className="p-5 border-amber-500/30 bg-[var(--bg-surface-elevated)]"
+            >
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge label="Please review this version" tone="amber" dot />
+                    <span className="font-mono-num text-xs text-[var(--accent-secondary)]">
+                      {del.version}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                    {del.name}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                    {del.summary}
+                  </p>
+                  <p className="font-mono-num text-[11px] text-[var(--text-subtle)]">
+                    Shared {formatShortDate(del.submittedAt)} • Do you approve
+                    this version?
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    icon={<MessageSquareWarning className="h-3.5 w-3.5" />}
+                    onClick={() =>
+                      openRevisionModal({
+                        kind: 'deliverable',
+                        id: del.id,
+                        label: del.name,
+                      })
+                    }
                   >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono-num text-xs font-semibold text-[var(--accent-secondary)]">
-                            {req.code}
-                          </span>
-                          <Badge label={req.category} tone="neutral" />
-                          <Badge
-                            label={req.priority}
-                            tone={getPriorityTone(req.priority)}
-                          />
-                          <Badge label={req.status} tone="amber" dot />
-                        </div>
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                          {req.title}
-                        </h3>
-                        <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                          {req.description}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          icon={<MessageSquareWarning className="h-3.5 w-3.5" />}
-                          onClick={() =>
-                            openRevisionModal({
-                              kind: 'requirement',
-                              id: req.id,
-                              label: `${req.code} — ${req.title}`,
-                            })
-                          }
-                        >
-                          Request Changes
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          icon={<Check className="h-3.5 w-3.5" />}
-                          onClick={() =>
-                            handleApproveRequirement(
-                              req.id,
-                              `${req.code} (${req.title})`,
-                            )
-                          }
-                        >
-                          Approve
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Pending Deliverables */}
-          {pendingDeliverables.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <FileBox className="h-4 w-4 text-amber-400" />
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                  Deliverables Awaiting Review ({pendingDeliverables.length})
-                </h2>
-              </div>
-
-              <div className="space-y-3">
-                {pendingDeliverables.map((del) => (
-                  <Card
-                    key={del.id}
-                    className="p-5 border-amber-500/30 bg-[var(--bg-surface-elevated)]"
+                    Request Changes
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<Check className="h-3.5 w-3.5" />}
+                    onClick={() => handleApproveDeliverable(del.id, del.name)}
                   >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge label={del.type} tone="cyan" />
-                          <span className="font-mono-num text-xs font-semibold text-[var(--text-secondary)]">
-                            {del.version}
-                          </span>
-                          <Badge label={del.status} tone="amber" dot />
-                        </div>
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                          {del.name}
-                        </h3>
-                        <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                          {del.summary}
-                        </p>
-                        <p className="font-mono-num text-[11px] text-[var(--text-subtle)]">
-                          {del.fileName} • {del.fileSize} • Submitted{' '}
-                          {formatShortDate(del.submittedAt)}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          icon={<MessageSquareWarning className="h-3.5 w-3.5" />}
-                          onClick={() =>
-                            openRevisionModal({
-                              kind: 'deliverable',
-                              id: del.id,
-                              label: `${del.name} (${del.version})`,
-                            })
-                          }
-                        >
-                          Request Changes
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          icon={<Check className="h-3.5 w-3.5" />}
-                          onClick={() =>
-                            handleApproveDeliverable(
-                              del.id,
-                              `${del.name} (${del.version})`,
-                            )
-                          }
-                        >
-                          Approve
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
+                    Approve
+                  </Button>
+                </div>
               </div>
-            </section>
-          )}
+            </Card>
+          ))}
+
+          {/* Pending Plan Items */}
+          {pendingRequirements.map((req) => (
+            <Card
+              key={req.id}
+              className="p-5 border-amber-500/30 bg-[var(--bg-surface-elevated)]"
+            >
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge label="Please review this plan" tone="amber" dot />
+                  </div>
+                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                    {req.title}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                    {req.description}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-subtle)]">
+                    Would you like us to build this as described, or make
+                    changes?
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    icon={<MessageSquareWarning className="h-3.5 w-3.5" />}
+                    onClick={() =>
+                      openRevisionModal({
+                        kind: 'requirement',
+                        id: req.id,
+                        label: req.title,
+                      })
+                    }
+                  >
+                    Request Changes
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<Check className="h-3.5 w-3.5" />}
+                    onClick={() => handleApproveRequirement(req.id, req.title)}
+                  >
+                    Approve
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
         </div>
       )}
 
-      {/* Decision History */}
-      {(reviewedRequirements.length > 0 || reviewedDeliverables.length > 0) && (
-        <section className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-4 w-4 text-[var(--accent-primary)]" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              Reviewed History
-            </h2>
-          </div>
+      {/* Progressive Disclosure for Earlier Decisions */}
+      {totalHistory > 0 && (
+        <Card className="p-4">
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            className="flex w-full items-center justify-between text-left cursor-pointer"
+          >
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              Earlier Decisions ({totalHistory})
+            </span>
+            {showHistory ? (
+              <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
+            )}
+          </button>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {reviewedRequirements.map((req) => (
-              <Card key={req.id} className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono-num text-[11px] text-[var(--accent-secondary)]">
-                      {req.code} • Requirement
-                    </span>
-                    <p className="mt-0.5 text-xs font-semibold text-[var(--text-primary)]">
+          {showHistory && (
+            <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 md:grid-cols-2">
+              {reviewedDeliverables.map((del) => (
+                <div
+                  key={del.id}
+                  className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">
+                        {del.name}
+                      </p>
+                      <p className="font-mono-num text-[11px] text-[var(--text-subtle)]">
+                        {del.version}
+                      </p>
+                    </div>
+                    <Badge
+                      label={getApprovalLabel(del.status)}
+                      tone={getApprovalTone(del.status)}
+                      dot
+                    />
+                  </div>
+                  {del.feedbackNote && (
+                    <p className="mt-2 text-[11px] text-[var(--status-danger)]">
+                      Your note: {del.feedbackNote}
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              {reviewedRequirements.map((req) => (
+                <div
+                  key={req.id}
+                  className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
                       {req.title}
                     </p>
+                    <Badge
+                      label={getApprovalLabel(req.status)}
+                      tone={getApprovalTone(req.status)}
+                      dot
+                    />
                   </div>
-                  <Badge
-                    label={req.status}
-                    tone={getApprovalTone(req.status)}
-                    dot
-                  />
-                </div>
-                {req.feedbackNote && (
-                  <p className="mt-2 text-[11px] text-[var(--status-danger)]">
-                    Note: {req.feedbackNote}
-                  </p>
-                )}
-              </Card>
-            ))}
-
-            {reviewedDeliverables.map((del) => (
-              <Card key={del.id} className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono-num text-[11px] text-[var(--accent-secondary)]">
-                      {del.version} • {del.type}
-                    </span>
-                    <p className="mt-0.5 text-xs font-semibold text-[var(--text-primary)]">
-                      {del.name}
+                  {req.feedbackNote && (
+                    <p className="mt-2 text-[11px] text-[var(--status-danger)]">
+                      Your note: {req.feedbackNote}
                     </p>
-                  </div>
-                  <Badge
-                    label={del.status}
-                    tone={getApprovalTone(del.status)}
-                    dot
-                  />
+                  )}
                 </div>
-                {del.feedbackNote && (
-                  <p className="mt-2 text-[11px] text-[var(--status-danger)]">
-                    Note: {del.feedbackNote}
-                  </p>
-                )}
-              </Card>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          )}
+        </Card>
       )}
 
       {/* Request Changes Modal */}
       <Modal
         open={Boolean(revisionTarget)}
         onClose={() => setRevisionTarget(null)}
-        title="Request Changes"
+        title="Would you like us to make changes?"
         description={
           revisionTarget
-            ? `Provide revision instructions for ${revisionTarget.label}.`
+            ? `Tell us what you'd like adjusted for "${revisionTarget.label}".`
             : undefined
         }
         footer={
@@ -352,7 +336,7 @@ export function ProjectApprovalsTab() {
               Cancel
             </Button>
             <Button variant="danger" onClick={submitRevisionFeedback}>
-              Submit Change Notes
+              Send Feedback
             </Button>
           </>
         }
@@ -368,14 +352,14 @@ export function ProjectApprovalsTab() {
               htmlFor="revision-feedback"
               className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Requested Adjustments
+              What should we change?
             </label>
             <textarea
               id="revision-feedback"
               rows={4}
               value={feedbackNote}
               onChange={(e) => setFeedbackNote(e.target.value)}
-              placeholder="Explain what should be adjusted before sign-off…"
+              placeholder="Write in your own words what you'd like updated…"
               className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
             />
           </div>

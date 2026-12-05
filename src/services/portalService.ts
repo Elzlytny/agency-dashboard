@@ -12,7 +12,7 @@ import type {
 } from '../types/domain';
 import { AGENCY_BRAND } from '../config/brand';
 
-const PORTAL_STORAGE_KEY = 'vektor_portal_state_v1';
+const PORTAL_STORAGE_KEY = 'vektor_portal_state_v2';
 
 /**
  * Clean frontend data service abstraction.
@@ -83,7 +83,7 @@ export const portalService = {
       targetProjectName = project.name;
       const requirements = project.requirements.map((req) => {
         if (req.id !== requirementId) return req;
-        targetReqTitle = `${req.code} (${req.title})`;
+        targetReqTitle = req.title;
         return {
           ...req,
           status: decision,
@@ -117,13 +117,13 @@ export const portalService = {
       projectName: targetProjectName,
       title:
         decision === 'Approved'
-          ? `Approved requirement ${targetReqTitle}`
-          : `Requested changes on ${targetReqTitle}`,
+          ? `You approved "${targetReqTitle}"`
+          : `You asked for changes to "${targetReqTitle}"`,
       detail:
         feedbackNote?.trim() ||
         (decision === 'Approved'
-          ? 'Requirement signed off by client.'
-          : 'Client submitted revision notes for review.'),
+          ? 'Marked as approved.'
+          : 'Your feedback was received by the team.'),
       timestamp: now,
       kind: 'approval',
     };
@@ -184,13 +184,13 @@ export const portalService = {
       projectName: targetProjectName,
       title:
         decision === 'Approved'
-          ? `Approved deliverable ${targetDeliverableName}`
-          : `Requested changes on ${targetDeliverableName}`,
+          ? `You approved ${targetDeliverableName}`
+          : `You requested changes on ${targetDeliverableName}`,
       detail:
         feedbackNote?.trim() ||
         (decision === 'Approved'
-          ? 'Deliverable accepted for next delivery phase.'
-          : 'Client requested deliverable revisions.'),
+          ? 'Accepted and ready for the next step.'
+          : 'Your feedback was received by the team.'),
       timestamp: now,
       kind: 'deliverable',
     };
@@ -222,10 +222,10 @@ export const portalService = {
       title: input.title.trim(),
       description: input.description.trim(),
       priority: input.priority,
-      affectedArea: input.affectedArea.trim() || 'General Workspace',
+      affectedArea: input.affectedArea.trim() || 'General',
       status: 'Submitted',
       submittedAt: now,
-      agencyNote: `Logged with ${AGENCY_BRAND.businessAnalystName} for triage.`,
+      agencyNote: 'Your feedback has been received. Our team will review it shortly.',
     };
 
     const projects = state.projects.map((project) => {
@@ -242,8 +242,8 @@ export const portalService = {
       id: `act-${Date.now()}`,
       projectId,
       projectName: targetProjectName,
-      title: `Submitted ${input.type}: ${createdRequest.title}`,
-      detail: `${input.priority} priority • ${createdRequest.affectedArea}`,
+      title: `New request sent: ${createdRequest.title}`,
+      detail: createdRequest.affectedArea,
       timestamp: now,
       kind: 'request',
     };
@@ -303,8 +303,8 @@ export const portalService = {
       projectName: targetProjectName,
       title:
         payload.kind === 'voice'
-          ? 'Voice message shared in Agency Conversation'
-          : 'Message sent to Business Analyst',
+          ? 'You sent a voice note'
+          : 'You sent a message',
       detail: payload.content,
       timestamp: now,
       kind: 'message',

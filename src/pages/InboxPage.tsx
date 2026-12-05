@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Inbox as InboxIcon,
   MessageSquare,
   Search,
   Volume2,
@@ -12,6 +11,7 @@ import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import {
   Badge,
+  getConversationStatusLabel,
   getConversationStatusTone,
 } from '../components/ui/StatusBadge';
 import { AGENCY_BRAND } from '../config/brand';
@@ -19,12 +19,13 @@ import { usePortal } from '../context/PortalContext';
 import type { ConversationStatus } from '../types/domain';
 import { formatRelativeTime, formatTime } from '../utils/formatters';
 
-const STATUS_TABS: Array<'All' | ConversationStatus> = [
-  'All',
-  'Awaiting Client',
-  'Active',
-  'Resolved',
-];
+const STATUS_TABS: Array<{ value: 'All' | ConversationStatus; label: string }> =
+  [
+    { value: 'All', label: 'All' },
+    { value: 'Awaiting Client', label: 'Waiting for Your Reply' },
+    { value: 'Active', label: 'Active' },
+    { value: 'Resolved', label: 'Completed' },
+  ];
 
 export function InboxPage() {
   const { state, markConversationRead } = usePortal();
@@ -52,7 +53,6 @@ export function InboxPage() {
         const matchesQuery =
           !q ||
           conv.projectName.toLowerCase().includes(q) ||
-          conv.projectCode.toLowerCase().includes(q) ||
           conv.lastMessagePreview.toLowerCase().includes(q);
         return matchesStatus && matchesQuery;
       });
@@ -65,19 +65,14 @@ export function InboxPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <span className="font-mono-num text-[11px] font-semibold uppercase tracking-widest text-[var(--accent-secondary)]">
-            Client Communications
-          </span>
-          <h1 className="mt-1 text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
-            Agency Inbox
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Centralized threads with your {AGENCY_BRAND.businessAnalystName}{' '}
-            across every project.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
+          Messages
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          All conversations with {AGENCY_BRAND.businessAnalystName}, organized
+          by project.
+        </p>
       </div>
 
       {/* Filter Toolbar */}
@@ -89,27 +84,27 @@ export function InboxPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search conversations by project or message…"
-              aria-label="Search inbox"
+              placeholder="Search messages or projects…"
+              aria-label="Search messages"
               className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             {STATUS_TABS.map((tab) => {
-              const active = statusFilter === tab;
+              const active = statusFilter === tab.value;
               return (
                 <button
-                  key={tab}
+                  key={tab.value}
                   type="button"
-                  onClick={() => setStatusFilter(tab)}
+                  onClick={() => setStatusFilter(tab.value)}
                   className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)] border border-[var(--border-accent)]'
                       : 'bg-[var(--bg-base)] text-[var(--text-muted)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {tab}
+                  {tab.label}
                 </button>
               );
             })}
@@ -119,9 +114,9 @@ export function InboxPage() {
 
       {filteredConversations.length === 0 ? (
         <EmptyState
-          icon={<InboxIcon className="h-5 w-5" />}
-          title="No conversations match your filter"
-          description="Reset your search or status filter to view all agency threads."
+          icon={<MessageSquare className="h-5 w-5" />}
+          title="No conversations found"
+          description="Clear your search or filter to see all your project messages."
           action={
             <Button
               variant="outline"
@@ -131,7 +126,7 @@ export function InboxPage() {
                 setStatusFilter('All');
               }}
             >
-              Clear Filters
+              Show All Messages
             </Button>
           }
         />
@@ -166,9 +161,6 @@ export function InboxPage() {
                           title={`${conv.unreadCount} unread`}
                         />
                       )}
-                      <span className="font-mono-num text-[11px] font-semibold text-[var(--accent-secondary)]">
-                        {conv.projectCode}
-                      </span>
                       <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
                         {conv.projectName}
                       </span>
@@ -184,12 +176,12 @@ export function InboxPage() {
 
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <Badge
-                      label={conv.status}
+                      label={getConversationStatusLabel(conv.status)}
                       tone={getConversationStatusTone(conv.status)}
                     />
                     {conv.unreadCount > 0 && (
                       <span className="font-mono-num rounded px-1.5 py-0.5 text-[10px] font-semibold bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)] border border-[var(--border-accent)]">
-                        {conv.unreadCount} unread
+                        {conv.unreadCount} new
                       </span>
                     )}
                   </div>
@@ -198,28 +190,27 @@ export function InboxPage() {
             })}
           </Card>
 
-          {/* Conversation Preview & Direct Jump */}
+          {/* Conversation Preview & Direct Open */}
           {selectedConversation && (
             <Card className="lg:col-span-7 flex flex-col justify-between p-5">
               <div>
                 <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-num text-xs font-semibold text-[var(--accent-secondary)]">
-                        {selectedConversation.projectCode}
-                      </span>
+                      <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                        {selectedConversation.projectName}
+                      </h2>
                       <Badge
-                        label={selectedConversation.status}
+                        label={getConversationStatusLabel(
+                          selectedConversation.status,
+                        )}
                         tone={getConversationStatusTone(
                           selectedConversation.status,
                         )}
                       />
                     </div>
-                    <h2 className="mt-1 text-base font-semibold text-[var(--text-primary)]">
-                      {selectedConversation.projectName}
-                    </h2>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Assigned contact: {AGENCY_BRAND.businessAnalystName}
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      Talking with {AGENCY_BRAND.businessAnalystName}
                     </p>
                   </div>
 
@@ -280,8 +271,8 @@ export function InboxPage() {
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
                 <p className="text-xs text-[var(--text-muted)]">
-                  Reply via text, send a voice note, or launch the voice
-                  prototype inside the project workspace.
+                  Open the full chat to reply, send a voice note, or start a
+                  voice call.
                 </p>
                 <Button
                   variant="cyan"
@@ -292,7 +283,7 @@ export function InboxPage() {
                     )
                   }
                 >
-                  Reply in Workspace
+                  Reply Now
                 </Button>
               </div>
             </Card>

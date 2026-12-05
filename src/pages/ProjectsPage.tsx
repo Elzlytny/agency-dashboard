@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   Calendar,
   Clock,
-  Flag,
   FolderKanban,
   Search,
 } from 'lucide-react';
@@ -14,18 +13,19 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import {
   Badge,
+  getProjectStatusLabel,
   getProjectStatusTone,
 } from '../components/ui/StatusBadge';
 import { usePortal } from '../context/PortalContext';
 import type { ProjectStatus } from '../types/domain';
 import { formatRelativeTime, formatShortDate } from '../utils/formatters';
 
-const STATUS_FILTERS: Array<'All' | ProjectStatus> = [
-  'All',
-  'In Progress',
-  'Awaiting Approval',
-  'Completed',
-  'On Hold',
+const STATUS_OPTIONS: Array<{ value: 'All' | ProjectStatus; label: string }> = [
+  { value: 'All', label: 'All' },
+  { value: 'In Progress', label: 'In Progress' },
+  { value: 'Awaiting Approval', label: 'Needs Your Approval' },
+  { value: 'Completed', label: 'Completed' },
+  { value: 'On Hold', label: 'Paused' },
 ];
 
 export function ProjectsPage() {
@@ -42,7 +42,6 @@ export function ProjectsPage() {
       const matchesQuery =
         !q ||
         project.name.toLowerCase().includes(q) ||
-        project.code.toLowerCase().includes(q) ||
         project.shortDescription.toLowerCase().includes(q) ||
         project.currentPhase.toLowerCase().includes(q);
       return matchesStatus && matchesQuery;
@@ -53,19 +52,15 @@ export function ProjectsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="font-mono-num text-[11px] font-semibold uppercase tracking-widest text-[var(--accent-secondary)]">
-            Client Portfolio
-          </span>
-          <h1 className="mt-1 text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
+          <h1 className="text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
             My Projects
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Select any project to open its dedicated workspace, review
-            deliverables, or message your Business Analyst.
+            Choose a project to check progress, view files, or chat with us.
           </p>
         </div>
         <div className="font-mono-num text-xs text-[var(--text-muted)]">
-          Showing {filteredProjects.length} of {state.projects.length} projects
+          Showing {filteredProjects.length} of {state.projects.length}
         </div>
       </div>
 
@@ -78,7 +73,7 @@ export function ProjectsPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search projects by name, code, or phase…"
+              placeholder="Search your projects…"
               aria-label="Search projects"
               className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
             />
@@ -89,20 +84,20 @@ export function ProjectsPage() {
             role="group"
             aria-label="Filter projects by status"
           >
-            {STATUS_FILTERS.map((status) => {
-              const active = statusFilter === status;
+            {STATUS_OPTIONS.map((option) => {
+              const active = statusFilter === option.value;
               return (
                 <button
-                  key={status}
+                  key={option.value}
                   type="button"
-                  onClick={() => setStatusFilter(status)}
+                  onClick={() => setStatusFilter(option.value)}
                   className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)] border border-[var(--border-accent)]'
                       : 'bg-[var(--bg-base)] text-[var(--text-muted)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {status}
+                  {option.label}
                 </button>
               );
             })}
@@ -115,7 +110,7 @@ export function ProjectsPage() {
         <EmptyState
           icon={<FolderKanban className="h-5 w-5" />}
           title="No matching projects"
-          description="Try adjusting your search keywords or clearing the status filter."
+          description="Try a different search word or show all projects."
           action={
             <Button
               variant="outline"
@@ -125,7 +120,7 @@ export function ProjectsPage() {
                 setStatusFilter('All');
               }}
             >
-              Reset Filters
+              Show All Projects
             </Button>
           }
         />
@@ -146,20 +141,15 @@ export function ProjectsPage() {
                 className="flex flex-col justify-between p-5"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono-num rounded bg-[var(--bg-base)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-secondary)] border border-[var(--border-subtle)]">
-                        {project.code}
-                      </span>
-                      <Badge
-                        label={project.status}
-                        tone={getProjectStatusTone(project.status)}
-                        dot
-                      />
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge
+                      label={getProjectStatusLabel(project.status)}
+                      tone={getProjectStatusTone(project.status)}
+                      dot
+                    />
                     {pendingApprovals > 0 && (
                       <Badge
-                        label={`${pendingApprovals} Pending Review`}
+                        label={`${pendingApprovals} waiting for approval`}
                         tone="amber"
                       />
                     )}
@@ -177,7 +167,7 @@ export function ProjectsPage() {
                   <div className="mt-4 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-[var(--text-muted)]">
-                        Phase:{' '}
+                        Currently:{' '}
                         <span className="font-medium text-[var(--text-secondary)]">
                           {project.currentPhase}
                         </span>
@@ -197,19 +187,14 @@ export function ProjectsPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[11px] text-[var(--text-muted)] sm:grid-cols-3">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[11px] text-[var(--text-muted)]">
                   <div className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-[var(--text-subtle)] shrink-0" />
-                    <span className="truncate">{project.timelineLabel}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Flag className="h-3.5 w-3.5 text-[var(--accent-secondary)] shrink-0" />
-                    <span className="truncate" title={project.nextMilestone}>
-                      {project.nextMilestone} (
-                      {formatShortDate(project.nextMilestoneDate)})
+                    <Calendar className="h-3.5 w-3.5 text-[var(--accent-secondary)] shrink-0" />
+                    <span>
+                      Next date: {formatShortDate(project.nextMilestoneDate)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 sm:justify-end">
+                  <div className="flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5 text-[var(--text-subtle)] shrink-0" />
                     <span>
                       Updated {formatRelativeTime(project.lastActivityAt)}

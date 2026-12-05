@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Lock, Mail, ShieldCheck, ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { BrandMark } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
@@ -38,13 +38,13 @@ export function LoginPage() {
       await signIn({ email, password, rememberMe });
       showToast({
         title: `Welcome back to ${AGENCY_BRAND.name}`,
-        description: 'Client workspace loaded.',
+        description: 'Your projects are ready.',
         variant: 'success',
       });
       navigate('/dashboard');
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to sign in. Please retry.',
+        err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
       );
     } finally {
       setLoading(false);
@@ -60,8 +60,8 @@ export function LoginPage() {
       setForgotOpen(false);
       setResetEmail('');
       showToast({
-        title: 'Reset instructions simulated',
-        description: `If an account exists for ${resetEmail}, recovery instructions would be sent.`,
+        title: 'Reset email simulated',
+        description: `In a live account, reset instructions would be sent to ${resetEmail}.`,
         variant: 'info',
       });
     } catch (err) {
@@ -82,12 +82,11 @@ export function LoginPage() {
             <div>
               <BrandMark subtitle={AGENCY_BRAND.fullName} />
               <h1 className="mt-8 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-                Transparent software delivery, unified in one workspace.
+                Your software projects, clear and simple.
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">
-                Track sprint milestones, review requirements and builds, approve
-                deliverables, and collaborate directly with your agency Business
-                Analyst.
+                Check how your projects are moving forward, review designs and
+                previews, approve next steps, and talk directly with your team.
               </p>
             </div>
 
@@ -96,11 +95,10 @@ export function LoginPage() {
                 <ShieldCheck className="mt-0.5 h-4 w-4 text-[var(--accent-primary)] shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-[var(--text-primary)]">
-                    Frontend Prototype Mode
+                    Interactive Preview
                   </p>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    Authentication is locally simulated with realistic client
-                    project data.
+                    Sign-in is simulated locally with sample project data.
                   </p>
                 </div>
               </div>
@@ -115,13 +113,13 @@ export function LoginPage() {
 
             <div>
               <span className="font-mono-num text-[11px] font-semibold uppercase tracking-widest text-[var(--accent-secondary)]">
-                Client Access
+                Client Sign-In
               </span>
               <h2 className="mt-1.5 text-xl font-semibold text-[var(--text-primary)]">
-                Sign in to your portal
+                Welcome to your workspace
               </h2>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Enter your workspace credentials to continue.
+                Enter your email and password to view your projects.
               </p>
             </div>
 
@@ -210,7 +208,7 @@ export function LoginPage() {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="h-3.5 w-3.5 rounded border-[var(--border-default)] bg-[var(--bg-input)] accent-[#10f48b]"
                   />
-                  Remember me on this device
+                  Keep me signed in
                 </label>
 
                 <button
@@ -222,7 +220,7 @@ export function LoginPage() {
                   }}
                   className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary-text)] cursor-pointer"
                 >
-                  Use demo credentials
+                  Use demo account
                 </button>
               </div>
 
@@ -233,28 +231,28 @@ export function LoginPage() {
                 loading={loading}
                 className="w-full mt-2"
               >
-                Sign In to Client Portal
+                Sign In
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </form>
 
             <div className="mt-6 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] px-3.5 py-2.5 text-[11px] text-[var(--text-muted)]">
-              Simulated authentication: any valid email and password (6+ chars)
-              opens the Meridian Holdings workspace.
+              Preview access: any valid email and password (6+ characters) opens
+              the Meridian Holdings sample workspace.
             </div>
           </div>
         </div>
       </div>
 
       <footer className="mx-auto mt-6 text-center text-[11px] text-[var(--text-subtle)]">
-        {AGENCY_BRAND.fullName} • {AGENCY_BRAND.supportEmail} • Prototype Build
+        {AGENCY_BRAND.fullName} • {AGENCY_BRAND.supportEmail}
       </footer>
 
       <Modal
         open={forgotOpen}
         onClose={() => setForgotOpen(false)}
-        title="Reset Client Portal Password"
-        description="Enter your account email. In this frontend prototype, recovery email delivery is simulated locally."
+        title="Reset Your Password"
+        description="Enter your email address. In this interactive preview, password reset emails are simulated locally."
         footer={
           <>
             <Button variant="ghost" onClick={() => setForgotOpen(false)}>

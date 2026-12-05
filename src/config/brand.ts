@@ -1,10 +1,10 @@
 export const AGENCY_BRAND = {
   name: 'VEKTOR',
   fullName: 'Vektor Software Agency',
-  tagline: 'Precision Product Engineering & Delivery',
-  portalLabel: 'Client Portal',
+  tagline: 'Your software, built clearly.',
+  portalLabel: 'Client Home',
   supportEmail: 'desk@vektor.studio',
-  businessAnalystName: 'Vektor Business Analyst',
-  businessAnalystRole: 'Account & Requirements Desk',
+  businessAnalystName: 'Your Business Analyst',
+  businessAnalystRole: 'Dedicated Agency Contact',
   copyrightYear: 2026,
 } as const;

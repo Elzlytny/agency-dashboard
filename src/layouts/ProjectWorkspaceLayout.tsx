@@ -4,11 +4,10 @@ import {
   Calendar,
   ClipboardCheck,
   FileBox,
-  GitPullRequest,
   LayoutDashboard,
-  ListChecks,
   MessageSquare,
-  TrendingUp,
+  MessageSquarePlus,
+  Sparkles,
 } from 'lucide-react';
 import {
   NavLink,
@@ -20,7 +19,11 @@ import {
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ProgressBar } from '../components/ui/ProgressBar';
-import { Badge, getProjectStatusTone } from '../components/ui/StatusBadge';
+import {
+  Badge,
+  getProjectStatusLabel,
+  getProjectStatusTone,
+} from '../components/ui/StatusBadge';
 import { usePortal } from '../context/PortalContext';
 import type { Project } from '../types/domain';
 
@@ -40,10 +43,14 @@ export function ProjectWorkspaceLayout() {
     return (
       <EmptyState
         icon={<AlertTriangle className="h-5 w-5 text-[var(--status-danger)]" />}
-        title="Project workspace not found"
-        description="The requested project ID does not match an active project in your account."
+        title="Project not found"
+        description="We couldn't find that project in your account."
         action={
-          <Button variant="primary" size="sm" onClick={() => navigate('/projects')}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => navigate('/projects')}
+          >
             Back to My Projects
           </Button>
         }
@@ -62,37 +69,35 @@ export function ProjectWorkspaceLayout() {
       icon: <LayoutDashboard className="h-3.5 w-3.5" />,
     },
     {
-      label: 'Requirements',
-      to: `/projects/${project.id}/requirements`,
-      icon: <ListChecks className="h-3.5 w-3.5" />,
-      count: project.requirements.length,
-    },
-    {
-      label: 'Progress',
+      label: 'Project Updates',
       to: `/projects/${project.id}/progress`,
-      icon: <TrendingUp className="h-3.5 w-3.5" />,
+      icon: <Sparkles className="h-3.5 w-3.5" />,
     },
     {
-      label: 'Approvals',
-      to: `/projects/${project.id}/approvals`,
-      icon: <ClipboardCheck className="h-3.5 w-3.5" />,
-      count: pendingApprovals > 0 ? pendingApprovals : undefined,
-      highlight: pendingApprovals > 0,
-    },
-    {
-      label: 'Deliverables',
+      label: 'Files & Results',
       to: `/projects/${project.id}/deliverables`,
       icon: <FileBox className="h-3.5 w-3.5" />,
       count: project.deliverables.length,
     },
     {
-      label: 'Requests & Revisions',
+      label: 'Requests',
       to: `/projects/${project.id}/requests`,
-      icon: <GitPullRequest className="h-3.5 w-3.5" />,
+      icon: <MessageSquarePlus className="h-3.5 w-3.5" />,
       count: project.requests.length > 0 ? project.requests.length : undefined,
     },
+    ...(pendingApprovals > 0
+      ? [
+          {
+            label: 'Needs Your Approval',
+            to: `/projects/${project.id}/approvals`,
+            icon: <ClipboardCheck className="h-3.5 w-3.5" />,
+            count: pendingApprovals,
+            highlight: true,
+          },
+        ]
+      : []),
     {
-      label: 'Agency Conversation',
+      label: 'Messages',
       to: `/projects/${project.id}/conversation`,
       icon: <MessageSquare className="h-3.5 w-3.5" />,
       count:
@@ -106,7 +111,7 @@ export function ProjectWorkspaceLayout() {
   return (
     <div className="space-y-5">
       {/* Breadcrumb Back */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigate('/projects')}
@@ -122,20 +127,17 @@ export function ProjectWorkspaceLayout() {
           icon={<MessageSquare className="h-3.5 w-3.5" />}
           onClick={() => navigate(`/projects/${project.id}/conversation`)}
         >
-          Message Business Analyst
+          Message Your Team
         </Button>
       </div>
 
-      {/* Project Workspace Header */}
+      {/* Project Header */}
       <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-num rounded bg-[var(--bg-base)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-secondary)] border border-[var(--border-subtle)]">
-                {project.code}
-              </span>
               <Badge
-                label={project.status}
+                label={getProjectStatusLabel(project.status)}
                 tone={getProjectStatusTone(project.status)}
                 dot
               />
@@ -149,7 +151,7 @@ export function ProjectWorkspaceLayout() {
               {project.name}
             </h1>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
-              {project.currentPhase}
+              {project.shortDescription}
             </p>
           </div>
 
@@ -167,42 +169,34 @@ export function ProjectWorkspaceLayout() {
           </div>
         </div>
 
-        {/* Client Next Step Banner */}
-        <div
-          className={`mt-4 flex flex-col gap-3 rounded-[var(--radius-md)] border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-            pendingApprovals > 0
-              ? 'border-amber-500/30 bg-[var(--status-warning-muted)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-base)]'
-          }`}
-        >
-          <div className="min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              {pendingApprovals > 0
-                ? 'Next Client Action Required'
-                : 'Current Delivery Status'}
-            </span>
-            <p className="mt-0.5 text-xs text-[var(--text-primary)]">
-              {project.nextClientAction}
-            </p>
-          </div>
-          {pendingApprovals > 0 && (
+        {/* Clear Action Callout when Client Input is Needed */}
+        {pendingApprovals > 0 && (
+          <div className="mt-4 flex flex-col gap-3 rounded-[var(--radius-md)] border border-amber-500/30 bg-[var(--status-warning-muted)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                We Need Your Approval
+              </span>
+              <p className="mt-0.5 text-xs text-[var(--text-primary)]">
+                {project.nextClientAction}
+              </p>
+            </div>
             <Button
               variant="primary"
               size="sm"
               className="shrink-0"
               onClick={() => navigate(`/projects/${project.id}/approvals`)}
             >
-              Review {pendingApprovals} Pending
+              Review & Approve ({pendingApprovals})
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
-      {/* Workspace Navigation Tabs */}
+      {/* Clean Project Section Navigation */}
       <div className="overflow-x-auto border-b border-[var(--border-subtle)]">
         <nav
-          className="flex min-w-max items-center gap-1 pb-2"
-          aria-label="Project workspace sections"
+          className="flex min-w-max items-center gap-1.5 pb-2"
+          aria-label="Project sections"
         >
           {tabs.map((tab) => (
             <NavLink
@@ -234,7 +228,7 @@ export function ProjectWorkspaceLayout() {
         </nav>
       </div>
 
-      {/* Active Workspace Section */}
+      {/* Active Section */}
       <Outlet context={project} />
     </div>
   );

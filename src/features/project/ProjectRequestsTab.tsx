@@ -1,59 +1,64 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { GitPullRequest, PlusCircle, Send } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  MessageSquarePlus,
+  Send,
+} from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
   Badge,
-  getPriorityTone,
+  getRequestStatusLabel,
   getRequestStatusTone,
+  getRequestTypeLabel,
   getRequestTypeTone,
 } from '../../components/ui/StatusBadge';
 import { usePortal } from '../../context/PortalContext';
 import { useToast } from '../../context/ToastContext';
 import { useWorkspaceProject } from '../../layouts/ProjectWorkspaceLayout';
 import type { PriorityLevel, RequestType } from '../../types/domain';
-import { formatRelativeTime } from '../..//utils/formatters';
+import { formatRelativeTime } from '../../utils/formatters';
 
-const REQUEST_TYPES: RequestType[] = [
-  'Bug Report',
-  'Change Request',
-  'Minor Revision',
+const TOPIC_CHOICES: Array<{ value: RequestType; label: string }> = [
+  { value: 'Change Request', label: 'Request a Change' },
+  { value: 'Bug Report', label: 'Something Isn’t Working' },
+  { value: 'New Feature', label: 'New Idea' },
+  { value: 'General Question', label: 'Ask a Question' },
 ];
 
-const PRIORITIES: PriorityLevel[] = ['Critical', 'High', 'Medium', 'Low'];
+const URGENCY_OPTIONS: Array<{ value: PriorityLevel; label: string }> = [
+  { value: 'Medium', label: 'Normal' },
+  { value: 'High', label: 'Soon' },
+  { value: 'Critical', label: 'Urgent' },
+  { value: 'Low', label: 'No rush' },
+];
 
 export function ProjectRequestsTab() {
   const project = useWorkspaceProject();
   const { submitRequest } = usePortal();
   const { showToast } = useToast();
 
-  const [type, setType] = useState<RequestType>('Bug Report');
+  const [type, setType] = useState<RequestType>('Change Request');
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<PriorityLevel>('Medium');
   const [affectedArea, setAffectedArea] = useState('');
-  const [description, setDescription] = useState('');
+  const [showOptional, setShowOptional] = useState(false);
   const [formError, setFormError] = useState('');
-
-  const [typeFilter, setTypeFilter] = useState<'All' | RequestType>('All');
-
-  const filteredRequests = useMemo(() => {
-    return project.requests.filter(
-      (r) => typeFilter === 'All' || r.type === typeFilter,
-    );
-  }, [project.requests, typeFilter]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setFormError('');
 
     if (title.trim().length < 4) {
-      setFormError('Please enter a short summary title (at least 4 characters).');
+      setFormError('Please add a short summary (at least 4 characters).');
       return;
     }
     if (description.trim().length < 10) {
       setFormError(
-        'Please provide details on expected vs observed behavior or scope change (at least 10 characters).',
+        'Please describe what you need in a sentence or two (at least 10 characters).',
       );
       return;
     }
@@ -67,8 +72,8 @@ export function ProjectRequestsTab() {
     });
 
     showToast({
-      title: `${type} submitted`,
-      description: `"${title.trim()}" logged locally with the agency desk.`,
+      title: 'Request sent',
+      description: 'Our team received your note and will review it shortly.',
       variant: 'success',
     });
 
@@ -76,17 +81,24 @@ export function ProjectRequestsTab() {
     setAffectedArea('');
     setDescription('');
     setPriority('Medium');
+    setShowOptional(false);
   };
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* Submission Form */}
+      {/* Simple Natural-Language Request Form */}
       <Card className="p-5 lg:col-span-5 h-fit">
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
-          <PlusCircle className="h-4 w-4 text-[var(--accent-primary)]" />
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            New Request or Bug Report
-          </h2>
+          <MessageSquarePlus className="h-4 w-4 text-[var(--accent-primary)]" />
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Tell Us What You Need
+            </h2>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Describe a change, a problem, an idea, or a question in plain
+              words.
+            </p>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5" noValidate>
@@ -100,86 +112,20 @@ export function ProjectRequestsTab() {
           )}
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Request Type
-            </label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {REQUEST_TYPES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setType(item)}
-                  className={`rounded-[var(--radius-md)] px-2 py-2 text-[11px] font-medium border transition-colors cursor-pointer ${
-                    type === item
-                      ? 'border-[var(--border-accent)] bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
             <label
               htmlFor="req-title"
               className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Summary Title
+              What is this about?
             </label>
             <input
               id="req-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={
-                type === 'Bug Report'
-                  ? 'e.g., Export button disabled after filtering'
-                  : 'e.g., Add quarterly PDF digest option'
-              }
+              placeholder="e.g., Make the download button easier to find"
               className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
             />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="req-priority"
-                className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Priority
-              </label>
-              <select
-                id="req-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as PriorityLevel)}
-                className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-xs text-[var(--text-primary)] focus-ring"
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="req-area"
-                className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Affected Screen / Module
-              </label>
-              <input
-                id="req-area"
-                type="text"
-                value={affectedArea}
-                onChange={(e) => setAffectedArea(e.target.value)}
-                placeholder="e.g., Ledger Export"
-                className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
-              />
-            </div>
           </div>
 
           <div>
@@ -187,16 +133,98 @@ export function ProjectRequestsTab() {
               htmlFor="req-desc"
               className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Details
+              Tell us more
             </label>
             <textarea
               id="req-desc"
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe steps to reproduce, scope adjustment, or revision details…"
+              placeholder="Explain what you noticed or what you would like us to do…"
               className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
             />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+              Topic (optional)
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {TOPIC_CHOICES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setType(item.value)}
+                  className={`rounded-[var(--radius-md)] px-2.5 py-2 text-[11px] font-medium border transition-colors cursor-pointer ${
+                    type === item.value
+                      ? 'border-[var(--border-accent)] bg-[var(--accent-primary-muted)] text-[var(--accent-primary-text)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Progressive Disclosure for Extra Details */}
+          <div className="border-t border-[var(--border-subtle)] pt-3">
+            <button
+              type="button"
+              onClick={() => setShowOptional((v) => !v)}
+              className="flex w-full items-center justify-between text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <span>Add urgency or page details (optional)</span>
+              {showOptional ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            {showOptional && (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="req-priority"
+                    className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    How urgent?
+                  </label>
+                  <select
+                    id="req-priority"
+                    value={priority}
+                    onChange={(e) =>
+                      setPriority(e.target.value as PriorityLevel)
+                    }
+                    className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-xs text-[var(--text-primary)] focus-ring"
+                  >
+                    {URGENCY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="req-area"
+                    className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Which screen?
+                  </label>
+                  <input
+                    id="req-area"
+                    type="text"
+                    value={affectedArea}
+                    onChange={(e) => setAffectedArea(e.target.value)}
+                    placeholder="e.g., Home screen"
+                    className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus-ring"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <Button
@@ -206,63 +234,47 @@ export function ProjectRequestsTab() {
             icon={<Send className="h-3.5 w-3.5" />}
             className="w-full"
           >
-            Submit {type}
+            Send Request
           </Button>
         </form>
       </Card>
 
       {/* Submitted Requests List */}
       <div className="space-y-4 lg:col-span-7">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Submitted Requests ({filteredRequests.length})
+            Your Past Requests ({project.requests.length})
           </h2>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['All', ...REQUEST_TYPES] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setTypeFilter(item)}
-                className={`rounded-[var(--radius-md)] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  typeFilter === item
-                    ? 'bg-[var(--accent-secondary-muted)] text-[var(--accent-secondary)] border border-[var(--border-cyan)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            Track changes, fixes, or questions you’ve shared with our team.
+          </p>
         </div>
 
-        {filteredRequests.length === 0 ? (
+        {project.requests.length === 0 ? (
           <EmptyState
-            icon={<GitPullRequest className="h-5 w-5" />}
-            title="No requests logged"
-            description="Submit a bug report, change request, or minor revision using the form on the left."
+            icon={<MessageSquarePlus className="h-5 w-5" />}
+            title="No requests sent yet"
+            description="Whenever you want to adjust something or ask for help, send us a note on the left."
           />
         ) : (
           <div className="space-y-3">
-            {filteredRequests.map((item) => (
+            {project.requests.map((item) => (
               <Card key={item.id} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
-                      label={item.type}
+                      label={getRequestTypeLabel(item.type)}
                       tone={getRequestTypeTone(item.type)}
                     />
-                    <Badge
-                      label={item.priority}
-                      tone={getPriorityTone(item.priority)}
-                    />
-                    <span className="text-[11px] text-[var(--text-subtle)]">
-                      {item.affectedArea}
-                    </span>
+                    {item.affectedArea && (
+                      <span className="text-[11px] text-[var(--text-subtle)]">
+                        {item.affectedArea}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge
-                      label={item.status}
+                      label={getRequestStatusLabel(item.status)}
                       tone={getRequestStatusTone(item.status)}
                       dot
                     />
@@ -282,7 +294,7 @@ export function ProjectRequestsTab() {
                 {item.agencyNote && (
                   <div className="mt-3 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-base)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
                     <span className="font-semibold text-[var(--accent-secondary)]">
-                      Agency update:
+                      Our reply:
                     </span>{' '}
                     {item.agencyNote}
                   </div>

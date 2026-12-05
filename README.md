@@ -1,41 +1,35 @@
-# Vektor Studio — Software Agency Client Dashboard
+# Vektor Studio — Client Portal
 
-A standalone, dark-tech client-facing portal for an AI-powered software engineering agency. Clients interact with the agency as one unified organization—tracking software projects, reviewing requirements and deliverables, approving milestones, logging bugs or change requests, and communicating directly with their assigned Business Analyst.
+A clean, client-friendly web portal for a software engineering agency, designed so clients with zero technical background can follow project progress, review designs and previews, approve next steps, request changes in plain language, and talk directly with their Business Analyst.
 
-> **Prototype Notice:** This repository contains the frontend application only. Authentication, project state mutations, file downloads, notifications, and voice interactions are locally simulated with mock data and `localStorage` persistence so the UI can be verified end to end prior to backend integration.
+> **Interactive Preview Notice:** This repository contains the standalone frontend application. Sign-in, project state updates, sample file downloads, notifications, and voice call previews are locally simulated with mock data and `localStorage` persistence (`vektor_portal_state_v2`) prior to backend integration.
 
 ---
 
-## Main Features
+## Key Features & Simplified Client Experience
 
-- **Authentication Screen (`/login`)**
-  - Client sign-in form with inline validation, password visibility toggle, "Remember me" session persistence (`localStorage` vs `sessionStorage`), loading states, and a simulated Forgot Password flow.
-- **Main Dashboard (`/dashboard`)**
-  - Personalized client overview with portfolio KPIs, projects awaiting client approval, active projects list, overall delivery progress visualization, upcoming milestone roadmap, agency notifications, and recent activity feed.
-- **My Projects (`/projects`)**
-  - Searchable and status-filterable portfolio view (`All`, `In Progress`, `Awaiting Approval`, `Completed`, `On Hold`) displaying project code, phase, timeline, progress percentage, next milestone, and last activity.
-- **Dedicated Project Workspace (`/projects/:projectId/*`)**
-  - **Overview:** Project summary, completion metrics, active sprint progress, upcoming milestone, and recent updates.
-  - **Requirements:** Searchable requirements catalog with category and approval-status filters, priorities, and clear visual distinction between approved and pending scope.
-  - **Progress:** Chronological milestone timeline, sprint progress bar, client-facing deliverable tasks, and agency updates.
-  - **Approvals:** Actionable sign-off queue for pending requirements and deliverables with **Approve** and **Request Changes** (feedback modal) workflows plus decision history.
-  - **Deliverables:** Versioned deliverable packages with metadata and simulated client-side file downloads.
-  - **Requests & Revisions:** Validated submission form for Bug Reports, Change Requests, and Minor Revisions alongside a filterable history list.
-- **Agency Conversation & Voice Prototype (`/projects/:projectId/conversation`)**
-  - Business Analyst messaging thread with message timestamps, status indicators (`sent`, `delivered`, `read`), distinct agency/client styling, and unread state tracking.
-  - **Voice Message (Prototype):** Browser `MediaRecorder` audio capture (with permission-denied and unsupported-browser handling), simulated voice clip attachment fallback, and playable waveform audio message bubbles.
-  - **Live Voice Conversation (Prototype):** Dedicated call dialog displaying microphone permission state, prototype standby connection status, call timer, mute/unmute toggle, and end-call cleanup—without fake AI responses.
-- **Agency Inbox (`/inbox`)**
-  - Centralized cross-project communications view with unread indicators, status filtering, message previews, and direct navigation into each project's Agency Conversation.
-- **Responsive Application Shell**
-  - Collapsible desktop sidebar, mobile slide-over navigation drawer, contextual project sub-navigation, quick project switcher, notification center popover, user profile menu, and toast feedback.
+- **Simple 3-Item Main Navigation**
+  - **Home (`/dashboard`):** Answers what is happening with your projects, how much progress has been made, whether the agency needs your approval, and how to contact your team—with upcoming important dates and plain-language agency updates.
+  - **My Projects (`/projects`):** Searchable and status-filterable portfolio (`All`, `In Progress`, `Needs Your Approval`, `Completed`, `Paused`) displaying plain-English descriptions, current focus, progress, and next important dates.
+  - **Messages (`/inbox`):** Centralized project message threads with unread indicators, friendly status labels, message previews, and one-click entry into any project's conversation.
+- **Streamlined Project Workspace (`/projects/:projectId/*`)**
+  - **Overview:** Project summary, what the agency is working on right now, what's completed, what's coming next, whether any client action is needed, and an expandable **"What We're Building For You"** category summary (progressive disclosure).
+  - **Project Updates:** Natural-language chronological updates, visual project journey stages, and an expandable current step checklist.
+  - **Files & Results:** Plain-language file cards (designs, project plans, previews, user guides, launch files) with clear versions and simulated file downloads.
+  - **Requests:** Simple natural-language **"Tell Us What You Need"** form with optional topic selection (`Request a Change`, `Something Isn't Working`, `New Idea`, `Ask a Question`) and expandable optional urgency/screen details.
+  - **Needs Your Approval:** Conditionally shown in project navigation only when items await client review, offering clear **Approve** and **Request Changes** actions plus an expandable history of earlier decisions.
+  - **Messages & Voice Preview:** Business Analyst chat thread with timestamps, delivery status, browser `MediaRecorder` voice notes (with sample clip fallback and denied-microphone handling), and a local Voice Call preview dialog.
+- **Authentication (`/login`)**
+  - Locally simulated sign-in with email/password validation, password visibility toggle, "Keep me signed in" persistence, demo account shortcut, and simulated Forgot Password flow.
+- **Responsive Shell & Accessibility**
+  - Collapsible desktop sidebar, mobile slide-over drawer, quick project switcher, notification center popover, user profile menu (**Reset Sample Data** / **Sign Out**), and toast notifications.
 
 ---
 
 ## Technology Stack
 
 - **Framework:** React 19 + TypeScript
-- **Routing:** React Router v7
+- **Routing:** React Router v7 (preserving `/dashboard`, `/projects`, `/inbox`, and all `/projects/:projectId/*` sub-routes plus friendly aliases `/home`, `/messages`, `/updates`, `/files`, `/what-were-building`)
 - **Build Tool:** Vite 8
 - **Styling:** Tailwind CSS v4 + CSS Design System Tokens (`src/styles/tokens.css`)
 - **Icons:** Lucide React
@@ -53,7 +47,7 @@ agency-dashboard/
 ├── .gitignore
 └── src/
     ├── components/
-    │   └── ui/             # Reusable primitives (Button, Card, Modal, Badge, ProgressBar, BrandMark, EmptyState)
+    │   └── ui/             # Button, Card, Modal, Badge + plain-label helpers, ProgressBar, BrandMark, EmptyState
     ├── config/
     │   └── brand.ts        # Centralized agency branding configuration
     ├── context/
@@ -61,13 +55,13 @@ agency-dashboard/
     │   ├── PortalContext.tsx # Client workspace state & actions
     │   └── ToastContext.tsx  # Global toast notifications
     ├── data/
-    │   └── mockData.ts     # Realistic client, project, deliverable, and thread seed data
+    │   └── mockData.ts     # Plain-language sample projects, updates, files, and conversations
     ├── features/
-    │   ├── conversation/   # Agency Conversation, VoiceMessageBubble, LiveVoiceModal
-    │   └── project/        # Overview, Requirements, Progress, Approvals, Deliverables, Requests tabs
+    │   ├── conversation/   # Messages thread, VoiceMessageBubble, LiveVoiceModal
+    │   └── project/        # Overview, Project Updates, Files & Results, Requests, Approvals, What We're Building
     ├── layouts/
-    │   ├── AppShell.tsx            # Sidebar, header, notification center, profile menu
-    │   └── ProjectWorkspaceLayout.tsx # Contextual project header & section tabs
+    │   ├── AppShell.tsx            # 3-item sidebar, header, notification center, profile menu
+    │   └── ProjectWorkspaceLayout.tsx # Project header, approval banner, and simplified section tabs
     ├── pages/
     │   ├── LoginPage.tsx
     │   ├── DashboardPage.tsx
@@ -76,14 +70,14 @@ agency-dashboard/
     ├── services/
     │   ├── authService.ts   # Local auth simulation
     │   ├── portalService.ts # Data persistence & state transition abstraction
-    │   └── voiceService.ts  # Browser MediaRecorder helpers & VoiceProviderAdapter boundary
+    │   └── voiceService.ts  # Browser MediaRecorder helpers & LiveVoiceProviderAdapter boundary
     ├── styles/
     │   ├── tokens.css      # Color, spacing, typography, border, and shadow tokens
     │   └── global.css      # Tailwind v4 import and base styles
     ├── types/
     │   └── domain.ts       # Strong TypeScript domain models
     └── utils/
-        ├── download.ts     # Simulated deliverable package download helper
+        ├── download.ts     # Simulated sample file download helper
         └── formatters.ts   # Relative timestamps, dates, and duration formatting
 ```
 
@@ -99,12 +93,12 @@ agency-dashboard/
 ### Installation
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Elzlytny/agency-dashboard.git
 cd agency-dashboard
 npm install
 ```
 
-### Development Commands
+### Development & Verification Commands
 
 ```bash
 # Start local development server (http://localhost:5173)
@@ -112,12 +106,8 @@ npm run dev
 
 # Run TypeScript typechecking
 npm run typecheck
-```
 
-### Production Build
-
-```bash
-# Typecheck and build optimized production bundle into dist/
+# Build optimized production bundle into dist/
 npm run build
 
 # Preview production bundle locally
@@ -128,8 +118,7 @@ npm run preview
 
 ## Prototype Limitations & Backend Integration Notes
 
-- **Mocked Data & Persistence:** All projects, requirements, milestones, deliverables, requests, notifications, and conversations originate in `src/data/mockData.ts` and persist in browser `localStorage` under `vektor_portal_state_v1`. You can restore the initial state anytime from the user profile menu (**Reset Prototype Data**).
-- **Simulated Authentication:** `src/services/authService.ts` validates email/password format locally and stores a mock session. Replace `signIn`, `requestPasswordReset`, and `getStoredSession` with OAuth2/JWT API calls when connecting the backend.
-- **Service Abstraction:** UI components never read raw `localStorage` directly; all mutations flow through `src/services/portalService.ts` and `PortalContext.tsx`, enabling straightforward replacement with REST or GraphQL endpoints.
-- **Voice Prototype Boundary:** `src/services/voiceService.ts` defines a `LiveVoiceProviderAdapter` interface and handles real browser `getUserMedia` / `MediaRecorder` checks locally. Recorded audio is held in memory as object URLs for the current session, and no real-time voice/AI provider is connected yet.
-- **Simulated File Downloads:** Deliverable downloads generate a client-side summary text file via `Blob` URLs (`src/utils/download.ts`) until signed object-storage URLs are provided by the backend.
+- **Mocked Data & Persistence:** Sample projects, updates, files, requests, notifications, and conversations live in `src/data/mockData.ts` and persist in browser `localStorage` under `vektor_portal_state_v2`. Use **Reset Sample Data** in the profile menu to restore defaults.
+- **Simulated Authentication:** `src/services/authService.ts` validates credentials locally without a backend server.
+- **Service Abstraction:** All workspace reads and mutations flow through `src/services/portalService.ts` and `PortalContext.tsx` for clean future API integration.
+- **Voice Preview Boundary:** `src/services/voiceService.ts` uses browser `getUserMedia` / `MediaRecorder` locally and defines `LiveVoiceProviderAdapter` for future WebRTC/voice-provider integration; no live calling server or real-time AI voice service is connected.

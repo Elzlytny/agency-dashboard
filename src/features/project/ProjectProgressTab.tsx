@@ -1,4 +1,12 @@
-import { CheckCircle2, Circle, Clock, Layers } from 'lucide-react';
+import { useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  Clock,
+  Sparkles,
+} from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { Badge } from '../../components/ui/StatusBadge';
@@ -7,28 +15,61 @@ import { formatRelativeTime, formatShortDate } from '../../utils/formatters';
 
 export function ProjectProgressTab() {
   const project = useWorkspaceProject();
-
-  const completedTasks = project.tasks.filter(
-    (t) => t.status === 'Completed',
-  ).length;
-  const pendingTasks = project.tasks.filter((t) => t.status !== 'Completed');
+  const [showSteps, setShowSteps] = useState(false);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* Left 7 Columns: Milestone Timeline Visualization */}
+      {/* Left 7 Columns: Plain-Language Updates Feed */}
       <div className="space-y-6 lg:col-span-7">
+        <Card className="p-5">
+          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
+            <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" />
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Latest Updates From Us
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Plain-language updates on what we finished and what’s ready for
+                you
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {project.updates.map((upd) => (
+              <div
+                key={upd.id}
+                className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    {upd.title}
+                  </h3>
+                  <span className="font-mono-num text-[11px] text-[var(--text-subtle)] shrink-0">
+                    {formatRelativeTime(upd.timestamp)}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {upd.summary}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Project Journey / Stages */}
         <Card className="p-5">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Delivery Milestone Timeline
+                Project Journey
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Chronological execution roadmap and completion tracking
+                Where we are today and important dates ahead
               </p>
             </div>
-            <span className="font-mono-num text-xs text-[var(--accent-primary-text)]">
-              {project.progress}% overall
+            <span className="font-mono-num text-xs font-semibold text-[var(--accent-primary-text)]">
+              {project.progress}% complete
             </span>
           </div>
 
@@ -66,89 +107,46 @@ export function ProjectProgressTab() {
                         {ms.title}
                       </h3>
                       <Badge
-                        label={ms.status}
-                        tone={
-                          isDone ? 'green' : isActive ? 'cyan' : 'neutral'
+                        label={
+                          isDone
+                            ? 'Finished'
+                            : isActive
+                              ? 'Working On It'
+                              : 'Coming Up'
                         }
+                        tone={isDone ? 'green' : isActive ? 'cyan' : 'neutral'}
                       />
                     </div>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
                       {ms.summary}
                     </p>
-                    <div className="mt-3 flex items-center justify-between gap-4">
-                      <span className="font-mono-num text-[11px] text-[var(--text-subtle)]">
-                        Target: {formatShortDate(ms.targetDate)}
-                      </span>
-                      <div className="w-36">
-                        <ProgressBar
-                          value={ms.completionPercent}
-                          tone={isDone ? 'green' : 'cyan'}
-                          size="sm"
-                          showLabel
-                        />
-                      </div>
-                    </div>
+                    <p className="font-mono-num mt-2 text-[11px] text-[var(--text-subtle)]">
+                      Target date: {formatShortDate(ms.targetDate)}
+                    </p>
                   </div>
                 </div>
               );
             })}
           </div>
         </Card>
-
-        {/* Agency Updates */}
-        <Card className="p-5">
-          <h2 className="border-b border-[var(--border-subtle)] pb-3 text-sm font-semibold text-[var(--text-primary)]">
-            Agency Delivery Updates
-          </h2>
-          <div className="mt-3 space-y-3">
-            {project.updates.map((upd) => (
-              <div
-                key={upd.id}
-                className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-3.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge label={upd.category} tone="cyan" />
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">
-                      {upd.title}
-                    </span>
-                  </div>
-                  <span className="font-mono-num text-[11px] text-[var(--text-subtle)]">
-                    {formatRelativeTime(upd.timestamp)}
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-                  {upd.summary}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Card>
       </div>
 
-      {/* Right 5 Columns: Sprint Progress & Client-Facing Tasks */}
+      {/* Right 5 Columns: Current Work + Progressive Disclosure Checklist */}
       <div className="space-y-6 lg:col-span-5">
         <Card className="p-5">
-          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
-            <Layers className="h-4 w-4 text-[var(--accent-secondary)]" />
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Active Sprint Progress
-            </h2>
-          </div>
-
+          <h2 className="border-b border-[var(--border-subtle)] pb-3 text-sm font-semibold text-[var(--text-primary)]">
+            What We’re Working On
+          </h2>
           <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
-            {project.activeSprint.name}
+            {project.activeSprint.name.replace('Current Focus — ', '')}
           </p>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
             {project.activeSprint.goal}
           </p>
 
           <div className="mt-4 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[var(--text-muted)]">
-                {project.activeSprint.completedItems}/
-                {project.activeSprint.totalItems} sprint items done
-              </span>
+              <span className="text-[var(--text-muted)]">Current stage</span>
               <span className="font-mono-num font-semibold text-[var(--accent-primary-text)]">
                 {project.activeSprint.progress}%
               </span>
@@ -158,30 +156,44 @@ export function ProjectProgressTab() {
         </Card>
 
         <Card className="p-5">
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Deliverable Tasks
-            </h2>
-            <span className="font-mono-num text-xs text-[var(--text-muted)]">
-              {completedTasks}/{project.tasks.length} completed
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowSteps((v) => !v)}
+            className="flex w-full items-center justify-between text-left cursor-pointer"
+          >
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Current Step Checklist
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                {
+                  project.tasks.filter((t) => t.status === 'Completed').length
+                }{' '}
+                of {project.tasks.length} steps finished
+              </p>
+            </div>
+            {showSteps ? (
+              <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
+            )}
+          </button>
 
-          <div className="mt-3 space-y-2.5">
-            {project.tasks.map((task) => {
-              const done = task.status === 'Completed';
-              return (
-                <div
-                  key={task.id}
-                  className="flex items-start justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-3"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
+          {showSteps && (
+            <div className="mt-4 space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
+              {project.tasks.map((task) => {
+                const done = task.status === 'Completed';
+                return (
+                  <div
+                    key={task.id}
+                    className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-base)] p-3"
+                  >
                     {done ? (
                       <CheckCircle2 className="mt-0.5 h-4 w-4 text-[var(--accent-primary)] shrink-0" />
                     ) : (
                       <Clock className="mt-0.5 h-4 w-4 text-[var(--accent-secondary)] shrink-0" />
                     )}
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p
                         className={`text-xs font-medium ${
                           done
@@ -192,29 +204,15 @@ export function ProjectProgressTab() {
                         {task.title}
                       </p>
                       <p className="font-mono-num mt-0.5 text-[10px] text-[var(--text-subtle)]">
-                        Due {formatShortDate(task.dueDate)}
+                        {done
+                          ? 'Finished'
+                          : `Planned for ${formatShortDate(task.dueDate)}`}
                       </p>
                     </div>
                   </div>
-                  <Badge
-                    label={task.status}
-                    tone={
-                      done
-                        ? 'green'
-                        : task.status === 'In Progress'
-                          ? 'cyan'
-                          : 'neutral'
-                    }
-                  />
-                </div>
-              );
-            })}
-          </div>
-
-          {pendingTasks.length === 0 && (
-            <p className="mt-3 text-xs text-[var(--accent-primary-text)]">
-              All scheduled milestone tasks are completed.
-            </p>
+                );
+              })}
+            </div>
           )}
         </Card>
       </div>

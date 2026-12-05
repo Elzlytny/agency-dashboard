@@ -58,7 +58,7 @@ export function LiveVoiceModal({
         setMicState('unsupported');
         setConnectionState('error');
         setErrorMessage(
-          'Your browser or environment does not support WebRTC microphone capture.',
+          'Your browser does not support microphone access here.',
         );
         return;
       }
@@ -81,7 +81,7 @@ export function LiveVoiceModal({
         const msg =
           err instanceof Error
             ? err.message
-            : 'Microphone permission was denied or no input device was found.';
+            : 'Microphone permission was denied or no microphone was found.';
         setMicState('denied');
         setConnectionState('error');
         setErrorMessage(msg);
@@ -125,23 +125,21 @@ export function LiveVoiceModal({
     <Modal
       open={open}
       onClose={handleEndCall}
-      title="Live Voice Conversation (Prototype)"
+      title="Voice Call (Preview)"
       description={`${projectName} • ${AGENCY_BRAND.businessAnalystName}`}
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
-        {/* Transparent Prototype Notice */}
         <div className="rounded-[var(--radius-md)] border border-[var(--border-cyan)] bg-[var(--accent-secondary-muted)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
           <p className="font-semibold text-[var(--accent-secondary)]">
-            Frontend Voice Interface Prototype
+            Voice Call Preview
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            No live real-time voice provider is connected yet. Local microphone
-            permission and call controls are active for integration readiness.
+            Live calling is not connected yet. Your microphone and call controls
+            work locally to preview the experience.
           </p>
         </div>
 
-        {/* Call Status Display */}
         <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-base)] px-5 py-6 text-center">
           <div
             className={`flex h-14 w-14 items-center justify-center rounded-full border ${
@@ -169,7 +167,7 @@ export function LiveVoiceModal({
             <Badge
               label={
                 connectionState === 'prototype_standby'
-                  ? 'Standby • No Live Provider'
+                  ? 'Preview Ready • Not Connected'
                   : connectionState === 'checking_mic'
                     ? 'Checking Microphone…'
                     : connectionState === 'error'
@@ -190,11 +188,11 @@ export function LiveVoiceModal({
                 micState === 'granted'
                   ? muted
                     ? 'Mic Muted'
-                    : 'Mic Active'
+                    : 'Mic On'
                   : micState === 'denied'
                     ? 'Mic Permission Denied'
                     : micState === 'unsupported'
-                      ? 'Mic Unsupported'
+                      ? 'Mic Unavailable'
                       : 'Mic Pending'
               }
               tone={
@@ -218,19 +216,24 @@ export function LiveVoiceModal({
           <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-danger)] bg-[var(--status-danger-muted)] px-3.5 py-2.5 text-xs text-[var(--status-danger)]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <p className="font-medium">Microphone access blocked or unavailable</p>
+              <p className="font-medium">Could not access your microphone</p>
               <p className="mt-0.5 text-[11px] opacity-90">{errorMessage}</p>
             </div>
           </div>
         )}
 
-        {/* Controls */}
         <div className="flex items-center justify-center gap-3 pt-1">
           <Button
             variant={muted ? 'cyan' : 'secondary'}
             size="md"
             disabled={micState !== 'granted'}
-            icon={muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            icon={
+              muted ? (
+                <MicOff className="h-4 w-4" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )
+            }
             onClick={toggleMute}
           >
             {muted ? 'Unmute Mic' : 'Mute Mic'}

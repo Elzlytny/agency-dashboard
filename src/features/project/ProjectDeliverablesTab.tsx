@@ -3,14 +3,35 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Badge, getApprovalTone } from '../../components/ui/StatusBadge';
+import {
+  Badge,
+  getApprovalLabel,
+  getApprovalTone,
+} from '../../components/ui/StatusBadge';
 import { useToast } from '../../context/ToastContext';
 import { useWorkspaceProject } from '../../layouts/ProjectWorkspaceLayout';
 import type { DeliverableType } from '../../types/domain';
 import { downloadMockDeliverable } from '../../utils/download';
 import { formatShortDate } from '../../utils/formatters';
 
-function getDeliverableIcon(type: DeliverableType) {
+function getFriendlyTypeLabel(type: DeliverableType): string {
+  switch (type) {
+    case 'UI/UX Prototype':
+      return 'Design Preview';
+    case 'Architecture Spec':
+      return 'Project Plan';
+    case 'Staging Build':
+      return 'Interactive Preview';
+    case 'QA Verification Report':
+      return 'Quality Check Summary';
+    case 'API Documentation':
+      return 'User Guide';
+    case 'Release Bundle':
+      return 'Launch Files';
+  }
+}
+
+function getFileIcon(type: DeliverableType) {
   switch (type) {
     case 'Architecture Spec':
     case 'API Documentation':
@@ -33,23 +54,21 @@ export function ProjectDeliverablesTab() {
     return (
       <EmptyState
         icon={<FileBox className="h-5 w-5" />}
-        title="No deliverables published yet"
-        description="Submitted builds, architecture specs, and QA reports will appear here as sprint milestones are completed."
+        title="No project files shared yet"
+        description="Designs, previews, guides, and finished files will appear here as we complete each stage."
       />
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Submitted Deliverables ({project.deliverables.length})
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Download packaged specifications, builds, and QA artifacts.
-          </p>
-        </div>
+      <div>
+        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+          Files & Results ({project.deliverables.length})
+        </h2>
+        <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+          View and download designs, previews, guides, and completed work.
+        </p>
       </div>
 
       <div className="space-y-3">
@@ -58,7 +77,7 @@ export function ProjectDeliverablesTab() {
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex items-start gap-3.5 min-w-0">
                 <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-base)]">
-                  {getDeliverableIcon(del.type)}
+                  {getFileIcon(del.type)}
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -69,7 +88,7 @@ export function ProjectDeliverablesTab() {
                       {del.version}
                     </span>
                     <Badge
-                      label={del.status}
+                      label={getApprovalLabel(del.status)}
                       tone={getApprovalTone(del.status)}
                       dot
                     />
@@ -77,18 +96,16 @@ export function ProjectDeliverablesTab() {
                   <p className="text-xs text-[var(--text-muted)]">
                     {del.summary}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3 font-mono-num text-[11px] text-[var(--text-subtle)]">
-                    <span>{del.fileName}</span>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-subtle)]">
+                    <span>{getFriendlyTypeLabel(del.type)}</span>
                     <span>•</span>
-                    <span>{del.type}</span>
+                    <span className="font-mono-num">{del.fileSize}</span>
                     <span>•</span>
-                    <span>{del.fileSize}</span>
-                    <span>•</span>
-                    <span>Submitted {formatShortDate(del.submittedAt)}</span>
+                    <span>Shared {formatShortDate(del.submittedAt)}</span>
                   </div>
                   {del.feedbackNote && (
                     <p className="pt-1 text-xs text-[var(--status-danger)]">
-                      Revision note: {del.feedbackNote}
+                      Your note: {del.feedbackNote}
                     </p>
                   )}
                 </div>
@@ -103,7 +120,7 @@ export function ProjectDeliverablesTab() {
                       navigate(`/projects/${project.id}/approvals`)
                     }
                   >
-                    Review in Approvals
+                    Review & Approve
                   </Button>
                 )}
                 <Button
@@ -113,8 +130,8 @@ export function ProjectDeliverablesTab() {
                   onClick={() => {
                     downloadMockDeliverable(del, project.name);
                     showToast({
-                      title: 'Simulated download started',
-                      description: `Downloaded package summary for ${del.fileName}.`,
+                      title: 'Download started',
+                      description: `Saving sample file for ${del.name}.`,
                       variant: 'info',
                     });
                   }}
